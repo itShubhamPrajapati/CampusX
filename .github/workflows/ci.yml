@@ -36,8 +36,8 @@ jobs:
       - name: Run Server Test Suite
         env:
           NODE_ENV: test
-          JWT_ACCESS_SECRET: ci-test-jwt-secret-placeholder-value-32chars
-          OTP_PEPPER: ci-test-otp-pepper-placeholder-value
+          JWT_ACCESS_SECRET: ci_campusx_test_jwt_access_key_9f8e7d6c5b4a32109876
+          OTP_PEPPER: ci_campusx_test_otp_pepper_9182736455
         run: npm --prefix server run test
 
       - name: Run Client Test Suite
