@@ -1,0 +1,178 @@
+import { useState } from 'react';
+import { Bell, CheckCheck, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
+import { Badge } from '../components/ui/Badge.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { ErrorState } from '../components/ui/ErrorState.jsx';
+import { Spinner } from '../components/ui/Spinner.jsx';
+import {
+  useDeleteNotificationMutation,
+  useMarkAllNotificationsReadMutation,
+  useMarkNotificationReadMutation,
+  useNotificationsQuery,
+} from '../features/notifications/notificationHooks.js';
+import { resolveNotificationHref } from '../features/notifications/notificationUtils.js';
+import { formatISTTimestamp } from '../utils/formatters.js';
+
+export function NotificationsPage() {
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [page, setPage] = useState(1);
+
+  const query = useNotificationsQuery({ unreadOnly: unreadOnly ? 'true' : 'false', page, limit: 20 });
+  const markReadMutation = useMarkNotificationReadMutation();
+  const markAllMutation = useMarkAllNotificationsReadMutation();
+  const deleteMutation = useDeleteNotificationMutation();
+
+  const notifications = query.data?.data?.notifications ?? [];
+  const unreadCount = query.data?.data?.unreadCount ?? 0;
+  const pagination = query.data?.data?.pagination ?? { page: 1, totalPages: 1 };
+
+  async function handleMarkAll() {
+    try {
+      await markAllMutation.mutateAsync();
+      toast.success('All notifications marked as read.');
+    } catch (error) {
+      toast.error(error?.message || 'Unable to update notifications.');
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-neutral-900">Notifications</h1>
+          <p className="mt-1 text-sm text-neutral-600">
+            Real-time and persistent updates for rentals, payments, QR handovers, messages, and
+            reviews.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant={unreadOnly ? 'primary' : 'outline'}
+            size="sm"
+            onClick={() => {
+              setUnreadOnly((prev) => !prev);
+              setPage(1);
+            }}
+          >
+            {unreadOnly ? 'Showing Unread Only' : `Unread (${unreadCount})`}
+          </Button>
+          {unreadCount > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              isLoading={markAllMutation.isPending}
+              onClick={handleMarkAll}
+            >
+              <CheckCheck className="h-4 w-4" aria-hidden="true" />
+              Mark All Read
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {query.isLoading ? (
+        <Spinner fullHeight label="Loading notifications..." />
+      ) : query.isError ? (
+        <ErrorState
+          title="Could Not Load Notifications"
+          message={query.error?.message}
+          onRetry={() => query.refetch()}
+        />
+      ) : notifications.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-neutral-200 bg-white p-12 text-center">
+          <Bell className="mx-auto h-10 w-10 text-neutral-300" aria-hidden="true" />
+          <p className="mt-3 text-sm font-semibold text-neutral-800">
+            {unreadOnly ? 'No unread notifications' : 'No notifications yet'}
+          </p>
+          <p className="mt-1 text-xs text-neutral-500">
+            Activity across your rentals, services, and messages will appear here.
+          </p>
+        </div>
+      ) : (
+        <div className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+          {notifications.map((notif) => (
+            <div
+              key={notif.id}
+              className={[
+                'flex flex-wrap items-start justify-between gap-4 px-5 py-4 transition-colors',
+                notif.isRead ? 'bg-white' : 'bg-brand-50/35',
+              ].join(' ')}
+            >
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={notif.isRead ? 'neutral' : 'info'}>{notif.type}</Badge>
+                  {!notif.isRead && (
+                    <span className="text-[11px] font-bold uppercase text-brand-700">New</span>
+                  )}
+                  <span className="text-xs text-neutral-400">
+                    {formatISTTimestamp(notif.createdAt)}
+                  </span>
+                </div>
+                <p className="text-sm font-bold text-neutral-900">{notif.title}</p>
+                <p className="text-sm text-neutral-600">{notif.message}</p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  as={Link}
+                  to={resolveNotificationHref(notif)}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (!notif.isRead) markReadMutation.mutate(notif.id);
+                  }}
+                >
+                  Open
+                </Button>
+                {!notif.isRead && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => markReadMutation.mutate(notif.id)}
+                  >
+                    Mark read
+                  </Button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => deleteMutation.mutate(notif.id)}
+                  aria-label="Delete notification"
+                  className="rounded-lg p-2 text-neutral-400 hover:bg-neutral-50 hover:text-neutral-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pagination.totalPages > 1 && (
+        <div className="flex items-center justify-center gap-3">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+          >
+            Previous
+          </Button>
+          <span className="text-xs font-medium text-neutral-600">
+            Page {pagination.page} of {pagination.totalPages}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

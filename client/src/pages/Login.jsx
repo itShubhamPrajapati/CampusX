@@ -1,0 +1,231 @@
+import { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import toast from 'react-hot-toast';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AuthSplitShell } from '../components/auth/AuthSplitShell.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { FormField } from '../components/ui/FormField.jsx';
+import GlassSurface from '../components/ui/GlassSurface.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { loginSchema } from '../features/auth/authSchemas.js';
+import { getPostAuthRoute } from '../features/auth/authUtils.js';
+import { useAuth } from '../hooks/useAuth.js';
+
+export function Login() {
+  const { login, verifyMfaLogin } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [showPassword, setShowPassword] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [mfaChallengeToken, setMfaChallengeToken] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaSubmitting, setMfaSubmitting] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: location.state?.email || '',
+      password: '',
+    },
+  });
+
+  async function onSubmit(values) {
+    setServerError('');
+    try {
+      const response = await login(values);
+      if (response?.data?.mfaRequired && response?.data?.mfaChallengeToken) {
+        setMfaChallengeToken(response.data.mfaChallengeToken);
+        setMfaCode('');
+        return;
+      }
+      const loggedInUser = response?.data?.user;
+      toast.success(`Welcome back, ${loggedInUser?.fullName || 'Student'}!`);
+
+      if (loggedInUser && !loggedInUser.isEmailVerified && loggedInUser.role === 'STUDENT') {
+        navigate('/verify-email', {
+          replace: true,
+          state: { email: loggedInUser.email },
+        });
+        return;
+      }
+
+      const target = getPostAuthRoute(loggedInUser);
+      navigate(target, { replace: true });
+    } catch (error) {
+      setServerError(error.message || 'Unable to sign in. Please check your credentials.');
+    }
+  }
+
+  async function onSubmitMfa(event) {
+    event.preventDefault();
+    if (!mfaChallengeToken || !mfaCode.trim()) {
+      setServerError('Enter a 6-digit authenticator code or single-use recovery code.');
+      return;
+    }
+    setServerError('');
+    setMfaSubmitting(true);
+    try {
+      const response = await verifyMfaLogin({
+        mfaChallengeToken,
+        code: mfaCode.trim(),
+      });
+      const loggedInUser = response?.data?.user;
+      toast.success(`Welcome back, ${loggedInUser?.fullName || 'Administrator'}!`);
+      navigate(getPostAuthRoute(loggedInUser), { replace: true });
+    } catch (error) {
+      setServerError(error.message || 'Invalid authenticator or recovery code.');
+    } finally {
+      setMfaSubmitting(false);
+    }
+  }
+
+  return (
+    <AuthSplitShell
+      asideTitle="Your verified college marketplace."
+      asideSubtitle="Sign in with your college credentials to rent academic gear, manage bookings, and offer student micro-services."
+      footerNote="© 2026 CampusX • Protected campus access"
+    >
+      <GlassSurface
+        width="100%"
+        height="auto"
+        borderRadius={16}
+        refraction={false}
+        backgroundOpacity={0.82}
+        saturation={0}
+        redOffset={0}
+        greenOffset={0}
+        blueOffset={0}
+        className="mx-auto max-w-md border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
+      >
+        <div className="p-6 sm:p-8">
+          <Badge variant="indigo">CampusX Account Access</Badge>
+        <h1 className="mt-3 font-headline text-2xl font-bold text-on-surface">
+          Sign in to CampusX
+        </h1>
+        <p className="mt-1.5 text-sm text-secondary-text">
+          Use your college email and password to access your verification status and dashboard.
+        </p>
+
+        {serverError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-error/25 bg-error-container px-4 py-3 text-sm text-on-error-container"
+          >
+            {serverError}
+          </div>
+        )}
+
+        {mfaChallengeToken ? (
+          <form onSubmit={onSubmitMfa} className="mt-6 space-y-4" noValidate>
+            <FormField
+              label="Authenticator or Recovery Code"
+              htmlFor="login-mfa-code"
+              required
+              hint="Enter the 6-digit TOTP code from your authenticator app or a single-use XXXX-XXXX recovery code."
+            >
+              <Input
+                id="login-mfa-code"
+                type="text"
+                icon={ShieldCheck}
+                placeholder="123456 or ABCD-1234"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                autoComplete="one-time-code"
+              />
+            </FormField>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setMfaChallengeToken('');
+                  setMfaCode('');
+                  setServerError('');
+                }}
+              >
+                Back
+              </Button>
+              <Button type="submit" className="flex-1" isLoading={mfaSubmitting}>
+                Verify &amp; Sign In
+              </Button>
+            </div>
+          </form>
+        ) : (
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
+          <FormField
+            label="College Email"
+            htmlFor="login-email"
+            required
+            error={errors.email?.message}
+          >
+            <Input
+              id="login-email"
+              type="email"
+              icon={Mail}
+              placeholder="student@college-domain.ac.in"
+              error={Boolean(errors.email)}
+              {...register('email')}
+            />
+          </FormField>
+
+          <FormField
+            label="Password"
+            htmlFor="login-password"
+            required
+            error={errors.password?.message}
+          >
+            <div className="relative">
+              <Input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                icon={Lock}
+                placeholder="Enter your password"
+                className="pr-10"
+                error={Boolean(errors.password)}
+                {...register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </FormField>
+
+          <div className="flex items-center justify-end">
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+
+          <Button type="submit" className="w-full" isLoading={isSubmitting}>
+            Sign In
+          </Button>
+        </form>
+        )}
+
+        <p className="mt-6 text-center text-sm text-secondary-text">
+          New to CampusX?{' '}
+          <Link to="/register" className="font-semibold text-primary hover:underline">
+            Register student account
+          </Link>
+        </p>
+        </div>
+      </GlassSurface>
+    </AuthSplitShell>
+  );
+}

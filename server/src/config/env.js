@@ -1,0 +1,401 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+const WEAK_SECRET_PATTERNS = [
+  'secret',
+  'changeme',
+  'password',
+  'default',
+  '123456',
+  'campusx-secret',
+  'jwt-secret',
+  'dev-secret',
+];
+
+function isWeakSecret(value) {
+  const normalized = value.trim().toLowerCase();
+  return WEAK_SECRET_PATTERNS.some((pattern) => normalized === pattern || normalized.includes(pattern));
+}
+
+const booleanStringSchema = (defaultVal) =>
+  z
+    .enum(['true', 'false'])
+    .optional()
+    .default(defaultVal)
+    .transform((val) => val === 'true');
+
+const optionalPortSchema = z.preprocess(
+  (value) => (value === '' || value === undefined ? undefined : value),
+  z.coerce.number().int().min(1).max(65535).optional()
+);
+
+function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazorpayMode, defaultAppEnv) {
+  return z
+    .object({
+      PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+      NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+      APP_ENV: z.enum(['development', 'staging', 'production']).default(defaultAppEnv),
+      LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).optional(),
+    MONGODB_URI: z
+      .string()
+      .trim()
+      .optional()
+      .default('')
+      .refine(
+        (value) =>
+          value === '' || value.startsWith('mongodb://') || value.startsWith('mongodb+srv://'),
+        {
+          message: 'MONGODB_URI must start with mongodb:// or mongodb+srv:// when provided',
+        }
+      ),
+    CLIENT_URL: z.string().trim().min(1).default('http://localhost:5173'),
+
+    JWT_ACCESS_SECRET: z.string().trim().optional().default(''),
+    JWT_ACCESS_EXPIRES_IN: z.string().trim().min(2).default('15m'),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+
+    OTP_PEPPER: z.string().trim().optional().default(''),
+    OTP_TTL_MINUTES: z.coerce.number().int().min(1).max(30).default(5),
+    OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(300).default(60),
+    OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+    PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
+
+    MAIL_MODE: z.enum(['console', 'smtp']).default('console'),
+    MAIL_FROM: z.string().trim().optional().default(''),
+    SMTP_HOST: z.string().trim().optional().default(''),
+    SMTP_PORT: optionalPortSchema,
+    SMTP_USER: z.string().trim().optional().default(''),
+    SMTP_PASS: z.string().trim().optional().default(''),
+
+    COOKIE_SECURE: booleanStringSchema('false'),
+    COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+
+    DEMO_COLLEGE_NAME: z.string().trim().optional().default(''),
+    DEMO_COLLEGE_EMAIL_DOMAINS: z.string().trim().optional().default(''),
+    ALLOW_MANUAL_COLLEGE_VERIFICATION: booleanStringSchema('true'),
+
+    SEED_ADMIN_NAME: z.string().trim().optional().default(''),
+    SEED_ADMIN_EMAIL: z.string().trim().optional().default(''),
+    SEED_ADMIN_PASSWORD: z.string().trim().optional().default(''),
+
+    IMAGE_STORAGE_PROVIDER: z.enum(['local', 'cloudinary']).default('local'),
+    MAX_IMAGE_SIZE_MB: z.coerce.number().int().min(1).max(10).default(5),
+    CLOUDINARY_CLOUD_NAME: z.string().trim().optional().default(''),
+    CLOUDINARY_API_KEY: z.string().trim().optional().default(''),
+    CLOUDINARY_API_SECRET: z.string().trim().optional().default(''),
+
+    PRIVATE_STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
+    PRIVATE_S3_BUCKET: z.string().trim().optional().default(''),
+    PRIVATE_S3_REGION: z.string().trim().optional().default('auto'),
+    PRIVATE_S3_ENDPOINT: z.string().trim().optional().default(''),
+    PRIVATE_S3_ACCESS_KEY_ID: z.string().trim().optional().default(''),
+    PRIVATE_S3_SECRET_ACCESS_KEY: z.string().trim().optional().default(''),
+    PRIVATE_S3_FORCE_PATH_STYLE: booleanStringSchema('false'),
+    PRIVATE_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(300).default(120),
+
+    MFA_ENCRYPTION_KEY: z.string().trim().optional().default(''),
+
+    BOOKING_REQUEST_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    ACCEPTED_BOOKING_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    DEFAULT_CAMPUS_TIMEZONE: z.string().trim().min(1).default('Asia/Kolkata'),
+
+    MOCK_PAYMENTS_ENABLED: booleanStringSchema(defaultMockPayments),
+    ALLOW_MOCK_PAYMENTS_IN_STAGING: booleanStringSchema('false'),
+    PAYMENT_PROVIDER: z.enum(['mock', 'razorpay', 'disabled']).optional().default(defaultPaymentProvider),
+    RAZORPAY_MODE: z.enum(['test']).optional().default(defaultRazorpayMode),
+    RAZORPAY_KEY_ID: z.string().trim().optional().default(''),
+    RAZORPAY_KEY_SECRET: z.string().trim().optional().default(''),
+    RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional().default(''),
+    RAZORPAY_CURRENCY: z.enum(['INR']).default('INR'),
+    QR_HANDOVER_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+    MAX_DISPUTE_EVIDENCE_IMAGES: z.coerce.number().int().min(1).max(5).default(3),
+    MAX_DISPUTE_EVIDENCE_IMAGE_SIZE_MB: z.coerce.number().int().min(1).max(10).default(5),
+
+    SERVICE_ORDER_REQUEST_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    SERVICE_ORDER_PAYMENT_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    SERVICE_MAX_PRICE_PAISE: z.coerce.number().int().min(10000).max(50000000).default(5000000),
+    MAX_SERVICE_ORDER_FILES: z.coerce.number().int().min(1).max(10).default(5),
+    MAX_SERVICE_ORDER_FILE_SIZE_MB: z.coerce.number().int().min(1).max(50).default(20),
+
+    SOCKET_MESSAGE_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(5).max(300).default(30),
+    REVIEW_EDIT_WINDOW_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
+  })
+  .superRefine((data, ctx) => {
+    if (data.JWT_ACCESS_SECRET) {
+      if (data.JWT_ACCESS_SECRET.length < 32 || isWeakSecret(data.JWT_ACCESS_SECRET)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['JWT_ACCESS_SECRET'],
+          message: 'JWT_ACCESS_SECRET must be at least 32 characters and not a weak default value',
+        });
+      }
+    }
+
+    if (data.OTP_PEPPER) {
+      if (data.OTP_PEPPER.length < 16 || isWeakSecret(data.OTP_PEPPER)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['OTP_PEPPER'],
+          message: 'OTP_PEPPER must be at least 16 characters and not a weak default value',
+        });
+      }
+    }
+
+    if (data.MAIL_MODE === 'smtp') {
+      const requiredSmtp = ['MAIL_FROM', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'];
+      for (const field of requiredSmtp) {
+        if (!data[field]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [field],
+            message: `${field} is required when MAIL_MODE is smtp`,
+          });
+        }
+      }
+    }
+
+    if (data.NODE_ENV === 'production' && data.APP_ENV === 'development') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_ENV'],
+        message: 'APP_ENV=development is not allowed when NODE_ENV=production; use staging or production',
+      });
+    }
+
+    if (data.COOKIE_SAME_SITE === 'none' && !data.COOKIE_SECURE) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['COOKIE_SECURE'],
+        message: 'COOKIE_SECURE=true is required when COOKIE_SAME_SITE=none for cross-origin staging cookies',
+      });
+    }
+
+    if (data.APP_ENV === 'staging' || data.APP_ENV === 'production') {
+      if (!data.MONGODB_URI) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MONGODB_URI'],
+          message: `MONGODB_URI is required in ${data.APP_ENV}`,
+        });
+      }
+      const origins = data.CLIENT_URL.split(',')
+        .map((o) => o.trim())
+        .filter(Boolean);
+      if (origins.length === 0 || origins.some((o) => o === '*' || o.includes('*'))) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CLIENT_URL'],
+          message: `Wildcard CLIENT_URL origins are forbidden with credentialed CORS in ${data.APP_ENV}`,
+        });
+      }
+      if (!data.JWT_ACCESS_SECRET) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['JWT_ACCESS_SECRET'],
+          message: `JWT_ACCESS_SECRET is required in ${data.APP_ENV}`,
+        });
+      }
+      if (!data.OTP_PEPPER) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['OTP_PEPPER'],
+          message: `OTP_PEPPER is required in ${data.APP_ENV}`,
+        });
+      }
+      if (data.NODE_ENV === 'production' && !data.COOKIE_SECURE) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['COOKIE_SECURE'],
+          message: `COOKIE_SECURE=true is required when NODE_ENV=production in ${data.APP_ENV}`,
+        });
+      }
+    }
+
+    if (data.APP_ENV === 'staging') {
+      if (data.PAYMENT_PROVIDER === 'mock') {
+        if (!data.ALLOW_MOCK_PAYMENTS_IN_STAGING || !data.MOCK_PAYMENTS_ENABLED) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['PAYMENT_PROVIDER'],
+            message:
+              'PAYMENT_PROVIDER=mock in staging requires both ALLOW_MOCK_PAYMENTS_IN_STAGING=true and MOCK_PAYMENTS_ENABLED=true',
+          });
+        }
+      } else if (data.PAYMENT_PROVIDER !== 'razorpay') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PAYMENT_PROVIDER'],
+          message: 'Staging requires PAYMENT_PROVIDER=razorpay (test mode) or explicit staging mock fallback',
+        });
+      }
+    }
+
+    if (data.APP_ENV === 'production') {
+      if (data.MOCK_PAYMENTS_ENABLED) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MOCK_PAYMENTS_ENABLED'],
+          message: 'MOCK_PAYMENTS_ENABLED=true is forbidden in production',
+        });
+      }
+      if (data.RAZORPAY_MODE === 'test' || data.PAYMENT_PROVIDER === 'razorpay') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_MODE'],
+          message:
+            'RAZORPAY_MODE=test is forbidden in production; live Razorpay is not enabled in Phase 10',
+        });
+      }
+      if (data.PAYMENT_PROVIDER === 'mock') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PAYMENT_PROVIDER'],
+          message: 'PAYMENT_PROVIDER=mock is forbidden in production',
+        });
+      }
+      if (data.MAIL_MODE === 'console') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_MODE'],
+          message: 'MAIL_MODE=console is rejected in production; configure smtp',
+        });
+      }
+      if (data.IMAGE_STORAGE_PROVIDER === 'local') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['IMAGE_STORAGE_PROVIDER'],
+          message: 'IMAGE_STORAGE_PROVIDER=local is rejected in production; configure cloudinary',
+        });
+      }
+    }
+
+    if (data.PAYMENT_PROVIDER === 'razorpay') {
+      if (data.RAZORPAY_MODE !== 'test') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_MODE'],
+          message: 'Only RAZORPAY_MODE=test is supported in Phase 9',
+        });
+      }
+      const requiredRazorpay = [
+        'RAZORPAY_KEY_ID',
+        'RAZORPAY_KEY_SECRET',
+        'RAZORPAY_WEBHOOK_SECRET',
+      ];
+      for (const field of requiredRazorpay) {
+        if (!data[field]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [field],
+            message: `${field} is required when PAYMENT_PROVIDER is razorpay`,
+          });
+        }
+      }
+      if (data.RAZORPAY_KEY_ID && !data.RAZORPAY_KEY_ID.startsWith('rzp_test_')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_KEY_ID'],
+          message: 'RAZORPAY_KEY_ID must be a Razorpay Test Mode key starting with rzp_test_',
+        });
+      }
+    }
+
+    if (data.IMAGE_STORAGE_PROVIDER === 'cloudinary') {
+      const requiredCloudinary = [
+        'CLOUDINARY_CLOUD_NAME',
+        'CLOUDINARY_API_KEY',
+        'CLOUDINARY_API_SECRET',
+      ];
+      for (const field of requiredCloudinary) {
+        if (!data[field]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [field],
+            message: `${field} is required when IMAGE_STORAGE_PROVIDER is cloudinary`,
+          });
+        }
+      }
+    }
+
+    if (data.PRIVATE_STORAGE_PROVIDER === 's3') {
+      const requiredS3 = [
+        'PRIVATE_S3_BUCKET',
+        'PRIVATE_S3_ACCESS_KEY_ID',
+        'PRIVATE_S3_SECRET_ACCESS_KEY',
+      ];
+      for (const field of requiredS3) {
+        if (!data[field]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [field],
+            message: `${field} is required when PRIVATE_STORAGE_PROVIDER is s3`,
+          });
+        }
+      }
+      if (data.PRIVATE_S3_ENDPOINT) {
+        try {
+          const parsed = new URL(data.PRIVATE_S3_ENDPOINT);
+          if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+            throw new Error('bad protocol');
+          }
+        } catch {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['PRIVATE_S3_ENDPOINT'],
+            message: 'PRIVATE_S3_ENDPOINT must be a valid http or https URL',
+          });
+        }
+      }
+    }
+  });
+}
+
+export function validateEnvConfig(rawEnv = process.env) {
+  const defaultAppEnv =
+    rawEnv?.APP_ENV || (rawEnv?.NODE_ENV === 'production' ? 'production' : 'development');
+  const isStrictProd = defaultAppEnv === 'production';
+  const isStaging = defaultAppEnv === 'staging';
+  const defaultMock = isStrictProd || isStaging ? 'false' : 'true';
+  const defaultProvider = isStrictProd ? 'disabled' : isStaging ? 'razorpay' : 'mock';
+  const defaultRazorpayMode = isStrictProd ? undefined : 'test';
+  const schema = buildEnvSchema(
+    defaultMock,
+    defaultProvider,
+    defaultRazorpayMode,
+    defaultAppEnv
+  );
+  const result = schema.safeParse(rawEnv);
+
+  if (!result.success) {
+    const formattedIssues = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'ENV'}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid server environment configuration: ${formattedIssues}`);
+  }
+
+  return Object.freeze({
+    ...result.data,
+    LOG_LEVEL:
+      result.data.LOG_LEVEL ||
+      (result.data.NODE_ENV === 'production'
+        ? 'warn'
+        : result.data.NODE_ENV === 'test'
+          ? 'error'
+          : 'info'),
+    ALLOWED_ORIGINS: result.data.CLIENT_URL.split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+    DEMO_COLLEGE_DOMAIN_LIST: result.data.DEMO_COLLEGE_EMAIL_DOMAINS.split(',')
+      .map((domain) => domain.trim().toLowerCase().replace(/^@+/, ''))
+      .filter(Boolean),
+  });
+}
+
+export const env = validateEnvConfig(process.env);

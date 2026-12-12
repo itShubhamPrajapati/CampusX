@@ -1,0 +1,54 @@
+{
+  "name": "campusx-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CampusX Express.js API server",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "seed:demo": "node src/scripts/seedDemo.js",
+    "repair:admin-college-scope": "node src/scripts/repairAdminCollegeScope.js",
+    "db:init-indexes": "node src/scripts/initIndexes.js",
+    "db:migrate": "node src/scripts/runMigrations.js",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "date-fns": "^4.4.0",
+    "date-fns-tz": "^3.2.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.4",
+    "multer": "^2.5.0",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.3",
+    "razorpay": "^2.9.8",
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "eslint": "^9.19.0",
+    "globals": "^15.15.0",
+    "mongodb-memory-server": "^12.0.0",
+    "nodemon": "^3.1.9",
+    "socket.io-client": "^4.8.4",
+    "supertest": "^7.0.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0 <23",
+    "npm": ">=10.0.0"
+  }
+}

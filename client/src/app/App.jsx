@@ -1,0 +1,51 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'react-hot-toast';
+import { RouterProvider } from 'react-router-dom';
+import { ErrorBoundary } from '../components/common/ErrorBoundary.jsx';
+import { AuthProvider } from '../context/AuthContext.jsx';
+import { SocketProvider } from '../context/SocketContext.jsx';
+import { router } from './router.jsx';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 15_000,
+      refetchOnWindowFocus: false,
+      retry: (failureCount, error) => {
+        if (error?.status >= 400 && error?.status < 500) {
+          return false;
+        }
+        return failureCount < 2;
+      },
+    },
+  },
+});
+
+export function App() {
+  return (
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider onSessionReset={() => queryClient.clear()}>
+          <SocketProvider>
+            <RouterProvider router={router} />
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                duration: 4000,
+                style: {
+                  borderRadius: '10px',
+                  border: '1px solid #303030',
+                  background: '#111111',
+                  color: '#ffffff',
+                  fontSize: '13px',
+                },
+              }}
+            />
+          </SocketProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
+  );
+}
+
+export default App;

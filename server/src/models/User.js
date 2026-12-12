@@ -1,0 +1,194 @@
+import mongoose from 'mongoose';
+
+export const USER_ROLES = ['STUDENT', 'ADMIN', 'SUPER_ADMIN'];
+
+export const VERIFICATION_STATUSES = [
+  'NOT_SUBMITTED',
+  'PENDING_VERIFICATION',
+  'VERIFIED',
+  'REJECTED',
+];
+
+export const ACCOUNT_STATUSES = ['ACTIVE', 'SUSPENDED'];
+
+export const ACADEMIC_YEARS = [
+  'FIRST_YEAR',
+  'SECOND_YEAR',
+  'THIRD_YEAR',
+  'FOURTH_YEAR',
+  'POSTGRADUATE',
+];
+
+const userSchema = new mongoose.Schema(
+  {
+    fullName: {
+      type: String,
+      required: [true, 'Full name is required'],
+      trim: true,
+      minlength: 2,
+      maxlength: 100,
+    },
+    email: {
+      type: String,
+      required: [true, 'Email is required'],
+      trim: true,
+      lowercase: true,
+      unique: true,
+      match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address'],
+    },
+    passwordHash: {
+      type: String,
+      required: true,
+      select: false,
+    },
+    collegeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'College',
+      default: null,
+    },
+    studentId: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+    department: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: null,
+    },
+    academicYear: {
+      type: String,
+      enum: [...ACADEMIC_YEARS, null],
+      default: null,
+    },
+    profileImage: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    role: {
+      type: String,
+      enum: USER_ROLES,
+      default: 'STUDENT',
+    },
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    verificationStatus: {
+      type: String,
+      enum: VERIFICATION_STATUSES,
+      default: 'NOT_SUBMITTED',
+    },
+    verificationSubmittedAt: {
+      type: Date,
+      default: null,
+    },
+    accountStatus: {
+      type: String,
+      enum: ACCOUNT_STATUSES,
+      default: 'ACTIVE',
+    },
+    verificationReviewedAt: {
+      type: Date,
+      default: null,
+    },
+    verificationReviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    verificationRejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: null,
+    },
+    mfa: {
+      enabled: {
+        type: Boolean,
+        default: false,
+      },
+      secretEncrypted: {
+        type: String,
+        default: null,
+        select: false,
+      },
+      pendingSecretEncrypted: {
+        type: String,
+        default: null,
+        select: false,
+      },
+      recoveryCodeHashes: {
+        type: [String],
+        default: [],
+        select: false,
+      },
+      enrolledAt: {
+        type: Date,
+        default: null,
+      },
+      lastVerifiedAt: {
+        type: Date,
+        default: null,
+      },
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+userSchema.index(
+  { collegeId: 1, studentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { studentId: { $type: 'string' } },
+  }
+);
+userSchema.index({ verificationStatus: 1, verificationSubmittedAt: 1 });
+
+export function sanitizeUser(userDoc) {
+  if (!userDoc) return null;
+  const obj = typeof userDoc.toObject === 'function' ? userDoc.toObject() : { ...userDoc };
+  delete obj.passwordHash;
+  delete obj.__v;
+  const mfaEnabled = Boolean(obj.mfa?.enabled);
+  const mfaEnrolledAt = obj.mfa?.enrolledAt || null;
+  delete obj.mfa;
+
+  return {
+    id: String(obj._id),
+    fullName: obj.fullName,
+    email: obj.email,
+    collegeId: obj.collegeId?._id ? String(obj.collegeId._id) : obj.collegeId ? String(obj.collegeId) : null,
+    college:
+      obj.collegeId && typeof obj.collegeId === 'object' && obj.collegeId.name
+        ? {
+            id: String(obj.collegeId._id),
+            name: obj.collegeId.name,
+            status: obj.collegeId.status,
+          }
+        : null,
+    studentId: obj.studentId ?? null,
+    department: obj.department ?? null,
+    academicYear: obj.academicYear ?? null,
+    profileImage: obj.profileImage ?? null,
+    role: obj.role,
+    emailVerifiedAt: obj.emailVerifiedAt ?? null,
+    isEmailVerified: Boolean(obj.emailVerifiedAt),
+    verificationStatus: obj.verificationStatus,
+    verificationSubmittedAt: obj.verificationSubmittedAt ?? null,
+    accountStatus: obj.accountStatus,
+    verificationReviewedAt: obj.verificationReviewedAt ?? null,
+    verificationRejectionReason: obj.verificationRejectionReason ?? null,
+    mfaEnabled,
+    mfaEnrolledAt,
+    createdAt: obj.createdAt,
+    updatedAt: obj.updatedAt,
+  };
+}
+
+export const User = mongoose.model('User', userSchema);

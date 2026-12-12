@@ -1,0 +1,39 @@
+:root {
+  /* CampusX Monochromatic Design Tokens */
+  --cx-brand-primary: #000000;
+  --cx-brand-primary-hover: #181818;
+  --cx-brand-accent: #111111;
+  --cx-brand-tint: #f5f5f5;
+  --cx-brand-dark: #111111;
+
+  /* Background & Surface Colors */
+  --cx-bg-canvas: #f5f5f5;
+  --cx-bg-card: #ffffff;
+  --cx-bg-muted: #f5f5f5;
+
+  /* Typography Ink Colors */
+  --cx-text-primary: #111111;
+  --cx-text-secondary: #666666;
+  --cx-text-muted: #666666;
+
+  /* Monochromatic Status Contrast Pairs */
+  --cx-status-success: #181818;
+  --cx-status-success-bg: #f5f5f5;
+  --cx-status-warning: #242424;
+  --cx-status-warning-bg: #e5e5e5;
+  --cx-status-error: #000000;
+  --cx-status-error-bg: #e5e5e5;
+  --cx-status-info: #242424;
+  --cx-status-info-bg: #f5f5f5;
+
+  /* Borders, Radii & Motion */
+  --cx-radius-sm: 4px;
+  --cx-radius-md: 8px;
+  --cx-radius-lg: 12px;
+  --cx-radius-xl: 16px;
+  --cx-border-subtle: #e5e5e5;
+  --cx-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --cx-duration-fast: 150ms;
+  --cx-duration-enter: 220ms;
+  --cx-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}

@@ -1,0 +1,54 @@
+name: CampusX CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+          cache: 'npm'
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci --prefix server
+          npm ci --prefix client
+
+      - name: Run ESLint (client & server)
+        run: |
+          npm --prefix server run lint
+          npm --prefix client run lint
+
+      - name: Run Server Test Suite
+        env:
+          NODE_ENV: test
+          JWT_ACCESS_SECRET: ci-test-jwt-secret-placeholder-value-32chars
+          OTP_PEPPER: ci-test-otp-pepper-placeholder-value
+        run: npm --prefix server run test
+
+      - name: Run Client Test Suite
+        run: npm --prefix client run test
+
+      - name: Build Production Client Bundle
+        run: npm --prefix client run build
+
+      - name: Check Production & Dev Dependency Audits
+        run: |
+          npm --prefix server audit --omit=dev
+          npm --prefix client audit --omit=dev
+          npm --prefix server audit
+          npm --prefix client audit
