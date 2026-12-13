@@ -31,18 +31,18 @@ export function AdminAuditLogs() {
   const pagination = logsQuery.data?.data?.pagination ?? { page: 1, totalPages: 1 };
 
   return (
-    <div className="cx-enter min-w-0 space-y-6">
-      <div className="rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-6">
-        <h1 className="font-display text-xl font-extrabold text-on-surface sm:text-2xl">
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-2xl font-extrabold text-neutral-900">
           Administrative Audit Logs
         </h1>
-        <p className="mt-1 text-sm text-secondary-text">
+        <p className="mt-1 text-sm text-neutral-600">
           Immutable append-only history of administrative verifications, moderations, exports,
           and platform setting updates.
         </p>
       </div>
 
-      <div className="flex min-w-0 flex-wrap items-center gap-2.5 rounded-xl border border-outline bg-surface p-4 shadow-card">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
         <select
           aria-label="Target type filter"
           value={targetType}
@@ -50,7 +50,7 @@ export function AdminAuditLogs() {
             setTargetType(e.target.value);
             setPage(1);
           }}
-          className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
+          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
         >
           <option value="ALL">All Target Types</option>
           <option value="USER">User Account</option>
@@ -72,7 +72,7 @@ export function AdminAuditLogs() {
             setPage(1);
           }}
           placeholder="Filter action (e.g. DISPUTE or PAUSED)"
-          className="min-h-[40px] w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-64"
+          className="min-h-[38px] w-full rounded-xl border border-neutral-300 px-3 py-1.5 text-xs text-neutral-900 sm:w-64"
         />
 
         <input
@@ -83,7 +83,7 @@ export function AdminAuditLogs() {
             setFromDate(e.target.value);
             setPage(1);
           }}
-          className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-outline bg-surface px-2.5 py-2 text-xs text-on-surface sm:flex-initial"
+          className="min-h-[38px] rounded-xl border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900"
         />
 
         <input
@@ -94,7 +94,7 @@ export function AdminAuditLogs() {
             setToDate(e.target.value);
             setPage(1);
           }}
-          className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-outline bg-surface px-2.5 py-2 text-xs text-on-surface sm:flex-initial"
+          className="min-h-[38px] rounded-xl border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900"
         />
 
         <AdminCollegeSelect

@@ -69,13 +69,13 @@ export function AdminListings() {
   }
 
   return (
-    <div className="cx-enter min-w-0 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-6">
-        <div className="min-w-0">
-          <h1 className="font-display text-xl font-extrabold text-on-surface sm:text-2xl">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-neutral-900">
             Rental Catalog Moderation
           </h1>
-          <p className="mt-1 text-sm text-secondary-text">
+          <p className="mt-1 text-sm text-neutral-600">
             Pause, restore, or permanently archive non-compliant listings while protecting active bookings.
           </p>
         </div>
@@ -87,7 +87,7 @@ export function AdminListings() {
         />
       </div>
 
-      <div className="flex min-w-0 flex-wrap items-center gap-2.5 rounded-xl border border-outline bg-surface p-4 shadow-card">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
         <input
           type="search"
           aria-label="Search rental listings"
@@ -97,7 +97,7 @@ export function AdminListings() {
             setPage(1);
           }}
           placeholder="Search listing title or pickup point..."
-          className="min-h-[40px] w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-64"
+          className="min-h-[38px] w-full rounded-xl border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900 sm:w-64"
         />
 
         <select
@@ -107,7 +107,7 @@ export function AdminListings() {
             setCategory(e.target.value);
             setPage(1);
           }}
-          className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
+          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
         >
           <option value="ALL">All Categories</option>
           {RENTAL_CATEGORY_OPTIONS.map((opt) => (
@@ -124,7 +124,7 @@ export function AdminListings() {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
+          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
         >
           <option value="ALL">All Statuses</option>
           <option value="ACTIVE">Active</option>

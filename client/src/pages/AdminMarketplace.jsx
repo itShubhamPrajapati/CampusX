@@ -35,13 +35,13 @@ export function AdminMarketplace() {
   const serviceData = serviceQuery.data?.data;
 
   return (
-    <div className="cx-enter min-w-0 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-6">
-        <div className="min-w-0">
-          <h1 className="font-display text-xl font-extrabold text-on-surface sm:text-2xl">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-neutral-900">
             Marketplace Performance & Trending
           </h1>
-          <p className="mt-1 text-sm text-secondary-text">
+          <p className="mt-1 text-sm text-neutral-600">
             Popularity rankings computed strictly from verified booking requests and service order
             completions.
           </p>
@@ -108,11 +108,11 @@ export function AdminMarketplace() {
           </div>
 
           {/* Trending Rentals */}
-          <div className="min-w-0 rounded-xl border border-outline bg-surface p-5 shadow-card">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+            <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Package className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-                <h2 className="font-display text-lg font-bold text-on-surface">
+                <Package className="h-5 w-5 text-brand-700" aria-hidden="true" />
+                <h2 className="font-display text-lg font-bold text-neutral-900">
                   Popular Rental Items
                 </h2>
               </div>
@@ -123,9 +123,9 @@ export function AdminMarketplace() {
             </div>
 
             {rentalData?.trendingRentals?.length ? (
-              <div className="max-w-full overflow-x-auto">
-                <table className="block min-w-full text-left text-xs md:table md:divide-y md:divide-outline">
-                  <thead className="hidden bg-background uppercase text-secondary-text md:table-header-group">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-neutral-200 text-left text-xs">
+                  <thead className="bg-neutral-50 text-neutral-500 uppercase">
                     <tr>
                       <th className="px-4 py-2.5">Title</th>
                       <th className="px-4 py-2.5">Category</th>
@@ -135,37 +135,24 @@ export function AdminMarketplace() {
                       <th className="px-4 py-2.5">Completed</th>
                     </tr>
                   </thead>
-                  <tbody className="block space-y-2.5 md:table-row-group md:space-y-0 md:divide-y md:divide-outline">
+                  <tbody className="divide-y divide-neutral-100">
                     {rentalData.trendingRentals.map((item) => (
-                      <tr
-                        key={item.itemId}
-                        className="block rounded-xl border border-outline bg-background p-3.5 md:table-row md:rounded-none md:border-0 md:bg-transparent md:p-0"
-                      >
-                        <td className="flex items-start justify-between gap-2 pb-2 font-semibold text-on-surface md:table-cell md:px-4 md:py-3">
-                          <span className="font-medium text-secondary-text md:hidden">Item</span>
-                          <span className="text-right md:text-left">{item.title}</span>
-                        </td>
-                        <td className="flex items-center justify-between gap-2 py-1 text-secondary-text md:table-cell md:px-4 md:py-3">
-                          <span className="font-medium md:hidden">Category</span>
-                          <span>{item.category}</span>
-                        </td>
-                        <td className="flex items-center justify-between gap-2 py-1 md:table-cell md:px-4 md:py-3">
-                          <span className="font-medium text-secondary-text md:hidden">Status</span>
+                      <tr key={item.itemId}>
+                        <td className="px-4 py-3 font-semibold text-neutral-900">{item.title}</td>
+                        <td className="px-4 py-3 text-neutral-600">{item.category}</td>
+                        <td className="px-4 py-3">
                           <Badge variant={item.status === 'ACTIVE' ? 'success' : 'neutral'}>
                             {item.status}
                           </Badge>
                         </td>
-                        <td className="flex items-center justify-between gap-2 py-1 tabular-nums text-on-surface md:table-cell md:px-4 md:py-3">
-                          <span className="font-medium text-secondary-text md:hidden">Daily Rate</span>
-                          <span>{formatPaiseToINR(item.perDayPaise)}</span>
+                        <td className="px-4 py-3 text-neutral-700">
+                          {formatPaiseToINR(item.perDayPaise)}
                         </td>
-                        <td className="flex items-center justify-between gap-2 py-1 font-bold tabular-nums text-primary md:table-cell md:px-4 md:py-3">
-                          <span className="font-medium text-secondary-text md:hidden">Requests</span>
-                          <span>{item.bookingRequests}</span>
+                        <td className="px-4 py-3 font-bold text-brand-700">
+                          {item.bookingRequests}
                         </td>
-                        <td className="flex items-center justify-between gap-2 pt-1 font-semibold tabular-nums text-secondary-text md:table-cell md:px-4 md:py-3">
-                          <span className="font-medium md:hidden">Completed</span>
-                          <span>{item.completedCount}</span>
+                        <td className="px-4 py-3 font-semibold text-neutral-700">
+                          {item.completedCount}
                         </td>
                       </tr>
                     ))}
@@ -173,16 +160,16 @@ export function AdminMarketplace() {
                 </table>
               </div>
             ) : (
-              <p className="text-xs text-secondary-text">No rental booking activity in this period.</p>
+              <p className="text-xs text-neutral-500">No rental booking activity in this period.</p>
             )}
           </div>
 
           {/* Trending Services & Contributors */}
-          <div className="grid min-w-0 gap-6 lg:grid-cols-[1.4fr_1fr]">
-            <div className="min-w-0 rounded-xl border border-outline bg-surface p-5 shadow-card">
+          <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+            <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
               <div className="mb-4 flex items-center gap-2">
-                <Briefcase className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-                <h2 className="font-display text-lg font-bold text-on-surface">
+                <Briefcase className="h-5 w-5 text-brand-700" aria-hidden="true" />
+                <h2 className="font-display text-lg font-bold text-neutral-900">
                   Popular Micro-Services
                 </h2>
               </div>
@@ -192,30 +179,30 @@ export function AdminMarketplace() {
                   {serviceData.trendingServices.map((srv) => (
                     <div
                       key={srv.serviceId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-outline bg-background px-4 py-3 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-100 bg-neutral-50 px-4 py-3 text-xs"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-on-surface">{srv.title}</p>
-                        <p className="text-secondary-text">
+                      <div>
+                        <p className="font-bold text-neutral-900">{srv.title}</p>
+                        <p className="text-neutral-500">
                           {srv.category} • {formatPaiseToINR(srv.fixedPricePaise)}
                         </p>
                       </div>
-                      <div className="text-right tabular-nums">
-                        <p className="font-bold text-primary">{srv.orderCount} orders</p>
-                        <p className="text-secondary-text">{srv.completedCount} completed</p>
+                      <div className="text-right">
+                        <p className="font-bold text-brand-700">{srv.orderCount} orders</p>
+                        <p className="text-neutral-700">{srv.completedCount} completed</p>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-secondary-text">No service order activity in this period.</p>
+                <p className="text-xs text-neutral-500">No service order activity in this period.</p>
               )}
             </div>
 
-            <div className="min-w-0 rounded-xl border border-outline bg-surface p-5 shadow-card">
+            <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
               <div className="mb-4 flex items-center gap-2">
-                <Award className="h-5 w-5 shrink-0 text-secondary-text" aria-hidden="true" />
-                <h2 className="font-display text-lg font-bold text-on-surface">
+                <Award className="h-5 w-5 text-neutral-500" aria-hidden="true" />
+                <h2 className="font-display text-lg font-bold text-neutral-900">
                   Active Contributors
                 </h2>
               </div>
@@ -225,22 +212,18 @@ export function AdminMarketplace() {
                   {serviceData.activeContributors.map((c) => (
                     <div
                       key={c.providerId}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-outline bg-background px-4 py-3 text-xs"
+                      className="flex items-center justify-between rounded-xl border border-neutral-100 bg-neutral-50 px-4 py-3 text-xs"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-on-surface">{c.fullName}</p>
-                        <p className="truncate text-secondary-text">
-                          {c.department || 'Verified Student'}
-                        </p>
+                      <div>
+                        <p className="font-bold text-neutral-900">{c.fullName}</p>
+                        <p className="text-neutral-500">{c.department || 'Verified Student'}</p>
                       </div>
-                      <Badge variant="success" className="shrink-0">
-                        {c.completedOrders} completed
-                      </Badge>
+                      <Badge variant="success">{c.completedOrders} completed</Badge>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-secondary-text">
+                <p className="text-xs text-neutral-500">
                   No completed contributor orders in this window.
                 </p>
               )}

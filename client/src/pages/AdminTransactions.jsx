@@ -135,13 +135,13 @@ export function AdminTransactions() {
   }
 
   return (
-    <div className="cx-enter min-w-0 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-6">
-        <div className="min-w-0">
-          <h1 className="font-display text-xl font-extrabold text-on-surface sm:text-2xl">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-neutral-900">
             Transaction &amp; Dispute Oversight
           </h1>
-          <p className="mt-1 text-sm text-secondary-text">
+          <p className="mt-1 text-sm text-neutral-600">
             Administrative oversight of bookings, service orders, Mock Demo &amp; Razorpay Test
             Mode payments, refunds, and virtual deposit ledger holds.
           </p>
@@ -161,13 +161,13 @@ export function AdminTransactions() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-outline bg-background px-4 py-3 text-xs font-medium text-on-surface">
+      <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900">
         {data?.disclaimer ||
           'CAMPUSX DEMO PAYMENT SYSTEM — Simulated academic transactions only. Analytics and oversight views are strictly read-only.'}
       </div>
 
       {/* Tabs & Filters */}
-      <div className="min-w-0 space-y-3 rounded-xl border border-outline bg-surface p-4 shadow-card">
+      <div className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4">
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
             <button
@@ -180,10 +180,10 @@ export function AdminTransactions() {
                 setPage(1);
               }}
               className={[
-                'min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
                 tab === t.key
-                  ? 'bg-primary text-on-primary shadow-card'
-                  : 'border border-outline bg-background text-secondary-text hover:bg-surface-variant hover:text-on-surface',
+                  ? 'bg-brand-700 text-white'
+                  : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200',
               ].join(' ')}
             >
               {t.label}
@@ -191,7 +191,7 @@ export function AdminTransactions() {
           ))}
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5 border-t border-outline pt-3">
+        <div className="flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-3">
           <input
             type="search"
             aria-label="Search reference"
@@ -201,7 +201,7 @@ export function AdminTransactions() {
               setPage(1);
             }}
             placeholder="Search booking/order/payment ref..."
-            className="min-h-[40px] w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-60"
+            className="min-h-[38px] w-full rounded-xl border border-neutral-300 px-3 py-1.5 text-xs text-neutral-900 sm:w-60"
           />
           <input
             type="date"
@@ -211,7 +211,7 @@ export function AdminTransactions() {
               setFromDate(e.target.value);
               setPage(1);
             }}
-            className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-outline bg-surface px-2.5 py-2 text-xs text-on-surface sm:flex-initial"
+            className="min-h-[38px] rounded-xl border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900"
           />
           <input
             type="date"
@@ -221,7 +221,7 @@ export function AdminTransactions() {
               setToDate(e.target.value);
               setPage(1);
             }}
-            className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-outline bg-surface px-2.5 py-2 text-xs text-on-surface sm:flex-initial"
+            className="min-h-[38px] rounded-xl border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900"
           />
           <select
             aria-label="Status filter"
@@ -230,7 +230,7 @@ export function AdminTransactions() {
               setStatus(e.target.value);
               setPage(1);
             }}
-            className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
+            className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
           >
             <option value="ALL">All Statuses</option>
             {(STATUS_OPTIONS_BY_TAB[tab] || []).map((opt) => (
@@ -254,7 +254,7 @@ export function AdminTransactions() {
                 setProviderFilter(e.target.value);
                 setPage(1);
               }}
-              className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
+              className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs text-neutral-900"
             >
               <option value="ALL">All Providers</option>
               <option value="RAZORPAY">Razorpay (Test Mode)</option>
