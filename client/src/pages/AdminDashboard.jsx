@@ -29,6 +29,7 @@ import { rejectReasonSchema } from '../features/auth/authSchemas.js';
 import { formatAcademicYear } from '../features/auth/authUtils.js';
 import { useAdminOverviewAnalyticsQuery } from '../features/admin/adminHooks.js';
 import { AdminStatsGrid } from '../features/admin/components/AdminStatsGrid.jsx';
+import { useAuth } from '../hooks/useAuth.js';
 import { useApiHealth, useApiReadiness } from '../hooks/useApiHealth.js';
 import { formatISTTimestamp, formatPaiseToINR } from '../utils/formatters.js';
 
@@ -40,6 +41,7 @@ const STATUS_TABS = [
 ];
 
 export function AdminDashboard() {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState('PENDING_VERIFICATION');
   const [page, setPage] = useState(1);
@@ -116,45 +118,68 @@ export function AdminDashboard() {
   const verifications = verificationsQuery.data?.data?.verifications || [];
   const queuePagination = verificationsQuery.data?.meta || { page: 1, totalPages: 1 };
   const selectedDetail = detailQuery.data?.data?.verification;
+  const collegeScopeText =
+    user?.role === 'SUPER_ADMIN'
+      ? 'Platform-Wide Scope'
+      : user?.college?.name || 'Assigned College Scope';
 
   return (
-    <div className="cx-enter space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-outline bg-surface p-6 sm:flex-row sm:items-center">
-        <div>
-          <Badge variant="indigo">ADMIN / SUPER_ADMIN Console</Badge>
-          <h2 className="mt-2 font-display text-2xl font-bold text-on-surface">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="flex flex-col justify-between gap-4 rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-6 lg:flex-row lg:items-center">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="indigo">
+              {user?.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN Console' : 'ADMIN Console'}
+            </Badge>
+            <Badge variant="neutral" className="max-w-full whitespace-normal text-left">
+              {collegeScopeText}
+            </Badge>
+          </div>
+          <h2 className="mt-2.5 font-display text-xl font-bold leading-snug text-on-surface sm:text-2xl">
             CampusX Moderation & Governance
           </h2>
           <p className="mt-1 text-sm text-secondary-text">
+            {user?.fullName ? `Signed in as ${user.fullName}. ` : ''}
             Review student ID submissions, approve verified students, or reject with feedback.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={refreshAll}>
+        <Button
+          variant="outline"
+          size="md"
+          className="w-full shrink-0 sm:w-auto"
+          onClick={refreshAll}
+        >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Refresh Queue & Diagnostics
         </Button>
       </div>
 
       {/* Quick Admin Modules */}
-      <div className="flex flex-wrap gap-2">
-        <Button as={Link} to="/admin/analytics" size="sm" variant="primary">
-          <BarChart3 className="h-4 w-4" aria-hidden="true" />
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <Button as={Link} to="/admin/analytics" size="sm" variant="primary" className="w-full sm:w-auto">
+          <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
           Analytics & Charts
         </Button>
-        <Button as={Link} to="/admin/marketplace" size="sm" variant="outline">
-          <TrendingUp className="h-4 w-4" aria-hidden="true" />
+        <Button as={Link} to="/admin/marketplace" size="sm" variant="outline" className="w-full sm:w-auto">
+          <TrendingUp className="h-4 w-4 shrink-0" aria-hidden="true" />
           Marketplace Trends
         </Button>
-        <Button as={Link} to="/admin/users" size="sm" variant="outline">
-          <Users className="h-4 w-4" aria-hidden="true" />
+        <Button as={Link} to="/admin/users" size="sm" variant="outline" className="w-full sm:w-auto">
+          <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
           Manage Students
         </Button>
-        <Button as={Link} to="/admin/audit-logs" size="sm" variant="outline">
-          <ScrollText className="h-4 w-4" aria-hidden="true" />
+        <Button as={Link} to="/admin/audit-logs" size="sm" variant="outline" className="w-full sm:w-auto">
+          <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
           Audit Logs
         </Button>
-        <Button as={Link} to="/admin/settings" size="sm" variant="outline">
-          <Settings className="h-4 w-4" aria-hidden="true" />
+        <Button
+          as={Link}
+          to="/admin/settings"
+          size="sm"
+          variant="outline"
+          className="col-span-2 w-full sm:col-span-1 sm:w-auto"
+        >
+          <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
           Platform Settings
         </Button>
       </div>
@@ -193,10 +218,10 @@ export function AdminDashboard() {
       )}
 
       {/* Verification Queue */}
-      <div className="rounded-xl border border-outline bg-surface p-6">
+      <div className="min-w-0 rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-6">
         <div className="flex flex-col justify-between gap-4 border-b border-outline pb-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
-            <UserCheck className="h-5 w-5 text-primary" aria-hidden="true" />
+            <UserCheck className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
             <h3 className="font-display text-lg font-bold text-on-surface">
               Student Verification Queue
             </h3>
@@ -213,10 +238,10 @@ export function AdminDashboard() {
                   setSelectedStudentId(null);
                   setRejectingStudentId(null);
                 }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   statusFilter === tab.key
                     ? 'bg-primary text-on-primary'
-                    : 'border border-outline bg-background text-secondary-text hover:bg-surface-variant'
+                    : 'border border-outline bg-background text-secondary-text hover:bg-surface-variant hover:text-on-surface'
                 }`}
               >
                 {tab.label}
@@ -245,10 +270,10 @@ export function AdminDashboard() {
               {verifications.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-outline bg-background p-4"
+                  className="min-w-0 rounded-xl border border-outline bg-background p-4"
                 >
                   <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-on-surface">{item.fullName}</span>
                         <Badge
@@ -265,11 +290,11 @@ export function AdminDashboard() {
                           {item.verificationStatus.replace(/_/g, ' ')}
                         </Badge>
                       </div>
-                      <p className="text-xs text-neutral-600">
+                      <p className="break-words text-xs text-secondary-text">
                         {item.email} • College: {item.college?.name || 'Manual Verification'}
                       </p>
-                      <p className="text-xs text-neutral-600">
-                        ID: <span className="font-semibold">{item.studentId || '—'}</span> •{' '}
+                      <p className="break-words text-xs tabular-nums text-secondary-text">
+                        ID: <span className="font-semibold text-on-surface">{item.studentId || '—'}</span> •{' '}
                         {item.department || '—'} • {formatAcademicYear(item.academicYear)} •
                         Submitted: {formatISTTimestamp(item.submittedAt)}
                       </p>
@@ -317,7 +342,7 @@ export function AdminDashboard() {
                   {rejectingStudentId === item.id && (
                     <form
                       onSubmit={rejectForm.handleSubmit(handleRejectSubmit)}
-                      className="mt-4 space-y-3 rounded-xl border border-neutral-200 bg-white p-4"
+                      className="mt-4 space-y-3 rounded-xl border border-outline bg-surface p-4"
                       noValidate
                     >
                       <FormField
@@ -333,7 +358,7 @@ export function AdminDashboard() {
                           {...rejectForm.register('reason')}
                         />
                       </FormField>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           type="submit"
                           variant="danger"
@@ -367,7 +392,7 @@ export function AdminDashboard() {
                   >
                     Previous
                   </Button>
-                  <span className="text-xs text-neutral-600">
+                  <span className="text-xs tabular-nums text-secondary-text">
                     Page {queuePagination.page || page} of {queuePagination.totalPages}
                   </span>
                   <Button
@@ -386,11 +411,11 @@ export function AdminDashboard() {
         </div>
 
         {selectedStudentId && selectedDetail && (
-          <div className="mt-5 rounded-xl border border-brand-200 bg-brand-50/40 p-4 text-xs">
-            <p className="font-bold text-neutral-900">
+          <div className="mt-5 rounded-xl border border-outline bg-background p-4 text-xs">
+            <p className="font-bold text-on-surface">
               Verification Detail: {selectedDetail.fullName}
             </p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            <div className="mt-2 grid gap-2 text-secondary-text sm:grid-cols-3">
               <div>Email Verified: {selectedDetail.isEmailVerified ? 'Yes' : 'No'}</div>
               <div>Student ID: {selectedDetail.studentId || '—'}</div>
               <div>Account Status: {selectedDetail.accountStatus}</div>
@@ -399,7 +424,7 @@ export function AdminDashboard() {
               <div>Reviewed At (IST): {formatISTTimestamp(selectedDetail.reviewedAt)}</div>
             </div>
             {selectedDetail.rejectionReason && (
-              <p className="mt-2 text-neutral-700">
+              <p className="mt-2 text-on-surface">
                 Last Rejection Reason: {selectedDetail.rejectionReason}
               </p>
             )}
@@ -408,10 +433,10 @@ export function AdminDashboard() {
       </div>
 
       {/* System Diagnostics (Collapsed by default) */}
-      <details className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-card">
-        <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-neutral-800">
+      <details className="min-w-0 rounded-xl border border-outline bg-surface p-5 shadow-card">
+        <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
           <span className="flex items-center gap-2">
-            <Database className="h-4 w-4 text-brand-700" aria-hidden="true" />
+            <Database className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             Database &amp; System Readiness Status
           </span>
           <Badge variant={readiness.data?.ready ? 'success' : 'warning'}>
@@ -419,23 +444,23 @@ export function AdminDashboard() {
           </Badge>
         </summary>
 
-        <div className="mt-4 border-t border-neutral-100 pt-4">
+        <div className="mt-4 border-t border-outline pt-4">
           {readiness.isLoading ? (
             <Spinner label="Checking MongoDB readiness..." />
           ) : (
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-center gap-3">
                 <Badge variant={readiness.data?.ready ? 'success' : 'warning'}>
                   HTTP {readiness.data?.statusCode || '503'}
                 </Badge>
-                <span className="text-sm font-medium text-neutral-700">
+                <span className="text-sm font-medium text-on-surface">
                   {readiness.data?.ready
                     ? 'Database is connected and ready.'
                     : readiness.data?.payload?.message ||
                       'Database is currently unconfigured or disconnected.'}
                 </span>
               </div>
-              <pre className="overflow-x-auto rounded-xl bg-neutral-900 p-4 text-xs text-neutral-100">
+              <pre className="max-w-full overflow-x-auto rounded-xl bg-secondary p-4 text-xs text-on-secondary">
                 {JSON.stringify(readiness.data?.payload ?? {}, null, 2)}
               </pre>
             </div>

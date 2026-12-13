@@ -72,10 +72,10 @@ export function AdminUsers() {
   }
 
   return (
-    <div className="cx-enter space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-outline bg-surface p-6">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-on-surface">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-xl font-extrabold text-on-surface sm:text-2xl">
             Student Directory & Account Governance
           </h1>
           <p className="mt-1 text-sm text-secondary-text">
@@ -88,7 +88,7 @@ export function AdminUsers() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-outline bg-surface p-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5 rounded-xl border border-outline bg-surface p-4 shadow-card">
         <input
           type="search"
           aria-label="Search students"
@@ -98,7 +98,7 @@ export function AdminUsers() {
             setPage(1);
           }}
           placeholder="Search student name..."
-          className="min-h-[38px] w-full rounded-xl border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900 sm:w-56"
+          className="min-h-[40px] w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-56"
         />
 
         <input
@@ -110,7 +110,7 @@ export function AdminUsers() {
             setPage(1);
           }}
           placeholder="Department (e.g. CSE)"
-          className="min-h-[38px] w-full rounded-xl border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900 sm:w-44"
+          className="min-h-[40px] w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-44"
         />
 
         <select
@@ -120,7 +120,7 @@ export function AdminUsers() {
             setAcademicYear(e.target.value);
             setPage(1);
           }}
-          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
+          className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
         >
           <option value="ALL">All Academic Years</option>
           <option value="FIRST_YEAR">First Year</option>
@@ -137,7 +137,7 @@ export function AdminUsers() {
             setVerificationStatus(e.target.value);
             setPage(1);
           }}
-          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
+          className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
         >
           <option value="ALL">All Verification States</option>
           <option value="VERIFIED">Verified</option>
@@ -153,7 +153,7 @@ export function AdminUsers() {
             setAccountStatus(e.target.value);
             setPage(1);
           }}
-          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
+          className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
         >
           <option value="ALL">All Account States</option>
           <option value="ACTIVE">Active</option>
@@ -202,12 +202,12 @@ export function AdminUsers() {
           onRetry={() => listQuery.refetch()}
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <div className="space-y-3">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[1fr_360px]">
+          <div className="min-w-0 space-y-3">
             {users.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-neutral-200 bg-white p-10 text-center">
-                <Users className="mx-auto h-8 w-8 text-neutral-300" aria-hidden="true" />
-                <p className="mt-2 text-sm font-semibold text-neutral-700">No matching students</p>
+              <div className="rounded-xl border border-dashed border-outline bg-surface p-10 text-center">
+                <Users className="mx-auto h-8 w-8 text-outline-variant" aria-hidden="true" />
+                <p className="mt-2 text-sm font-semibold text-on-surface">No matching students</p>
               </div>
             ) : (
               users.map((student) => {
@@ -222,15 +222,15 @@ export function AdminUsers() {
                       setConfirmToggle(false);
                     }}
                     className={[
-                      'flex w-full items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-colors',
+                      'flex w-full min-w-0 flex-col items-start justify-between gap-3 rounded-xl border p-4 text-left transition-colors sm:flex-row sm:items-center',
                       selected
-                        ? 'border-brand-600 bg-brand-50/40'
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50',
+                        ? 'border-primary bg-background shadow-card'
+                        : 'border-outline bg-surface hover:bg-background',
                     ].join(' ')}
                   >
-                    <div>
-                      <p className="text-sm font-bold text-neutral-900">{student.fullName}</p>
-                      <p className="mt-0.5 text-xs text-neutral-500">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-on-surface">{student.fullName}</p>
+                      <p className="mt-0.5 break-words text-xs text-secondary-text">
                         {student.department || 'Department unset'} •{' '}
                         {formatAcademicYear(student.academicYear)} •{' '}
                         {student.college?.name || 'College'}

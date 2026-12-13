@@ -69,13 +69,13 @@ export function AdminServices() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-neutral-900">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-xl font-extrabold text-on-surface sm:text-2xl">
             Service Catalog Moderation
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-secondary-text">
             Enforce academic integrity and marketplace rules while preserving historical service
             orders.
           </p>
@@ -88,7 +88,7 @@ export function AdminServices() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5 rounded-xl border border-outline bg-surface p-4 shadow-card">
         <input
           type="search"
           aria-label="Search service listings"
@@ -98,7 +98,7 @@ export function AdminServices() {
             setPage(1);
           }}
           placeholder="Search service title or tag..."
-          className="min-h-[38px] w-full rounded-xl border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900 sm:w-64"
+          className="min-h-[40px] w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-64"
         />
 
         <select
@@ -108,7 +108,7 @@ export function AdminServices() {
             setCategory(e.target.value);
             setPage(1);
           }}
-          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
+          className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
         >
           <option value="ALL">All Categories</option>
           {SERVICE_CATEGORY_CONFIG.map((cat) => (
@@ -125,7 +125,7 @@ export function AdminServices() {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
+          className="min-h-[40px] w-full max-w-full min-w-0 rounded-lg border border-outline bg-surface px-3 py-2 text-xs font-semibold text-on-surface sm:w-auto"
         >
           <option value="ALL">All Statuses</option>
           <option value="ACTIVE">Active</option>

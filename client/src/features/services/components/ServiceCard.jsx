@@ -12,42 +12,47 @@ export function ServiceCard({ service }) {
   const thumb = resolveMediaUrl(service.thumbnailUrl);
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-outline bg-surface/80 backdrop-blur-md transition-all duration-200 hover:border-primary/40 hover:shadow-card">
-      <Link to={`/services/${service.id}`} className="relative block aspect-[16/10] overflow-hidden bg-background">
+    <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-outline bg-surface/90 backdrop-blur-md transition-all duration-200 hover:border-primary/40 hover:shadow-card">
+      <Link
+        to={`/services/${service.id}`}
+        className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden border-b border-outline bg-background p-3"
+      >
         {thumb ? (
           <img
             src={thumb}
             alt={service.title}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover grayscale transition-transform duration-300 group-hover:scale-[1.03]"
+            className="h-full w-full object-contain grayscale transition-transform duration-300 group-hover:scale-[1.02]"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-outline-variant">
             <Briefcase className="h-8 w-8" aria-hidden="true" />
           </div>
         )}
-        <span className="absolute left-3 top-3 rounded-full border border-outline bg-surface/95 px-2.5 py-0.5 text-[11px] font-semibold text-on-primary-container backdrop-blur-sm">
-          {categoryMeta.shortLabel}
-        </span>
       </Link>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-xs text-secondary-text">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-container text-[10px] font-bold text-primary">
-              {service.provider?.profileImage ? (
-                <img
-                  src={resolveMediaUrl(service.provider.profileImage)}
-                  alt={service.provider.fullName}
-                  className="h-full w-full object-cover grayscale"
-                />
-              ) : (
-                (service.provider?.fullName || 'S').slice(0, 1).toUpperCase()
-              )}
-            </span>
-            <span className="truncate font-medium text-on-surface">
-              {service.provider?.fullName || 'Verified Student'}
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
+        <div className="min-w-0 space-y-2">
+          <div className="flex min-w-0 items-center justify-between gap-2 text-xs text-secondary-text">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-container text-[10px] font-bold text-primary">
+                {service.provider?.profileImage ? (
+                  <img
+                    src={resolveMediaUrl(service.provider.profileImage)}
+                    alt={service.provider.fullName}
+                    className="h-full w-full object-cover grayscale"
+                  />
+                ) : (
+                  (service.provider?.fullName || 'S').slice(0, 1).toUpperCase()
+                )}
+              </span>
+              <span className="truncate font-medium text-on-surface">
+                {service.provider?.fullName || 'Verified Student'}
+              </span>
+            </div>
+            <span className="shrink-0 rounded-full border border-outline bg-background px-2.5 py-0.5 text-[11px] font-semibold text-on-primary-container">
+              {categoryMeta.shortLabel}
             </span>
           </div>
 

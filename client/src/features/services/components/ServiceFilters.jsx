@@ -12,28 +12,43 @@ export function ServiceFilters({
   onMaxPriceChange,
   onMaxDeliveryChange,
   onReset,
+  embedded = false,
+  idPrefix = 'desktop',
 }) {
+  const categoryId = `${idPrefix}-service-filter-category`;
+  const minPriceId = `${idPrefix}-service-filter-min-price`;
+  const maxPriceId = `${idPrefix}-service-filter-max-price`;
+  const deliveryId = `${idPrefix}-service-filter-delivery`;
+
   return (
-    <div className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-5 shadow-card">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-sm font-bold text-neutral-900">Filter Services</h2>
-        <Button type="button" variant="ghost" size="sm" onClick={onReset}>
-          Reset
-        </Button>
-      </div>
+    <div
+      className={
+        embedded
+          ? 'space-y-5'
+          : 'space-y-5 rounded-xl border border-outline bg-surface p-5 shadow-card'
+      }
+    >
+      {!embedded && (
+        <div className="flex items-center justify-between border-b border-outline pb-3">
+          <h2 className="font-display text-sm font-bold text-on-surface">Filter Services</h2>
+          <Button type="button" variant="ghost" size="sm" onClick={onReset}>
+            Reset
+          </Button>
+        </div>
+      )}
 
       <div>
         <label
-          htmlFor="service-filter-category"
-          className="block text-xs font-semibold text-neutral-700"
+          htmlFor={categoryId}
+          className="block text-[11px] font-semibold uppercase tracking-wider text-secondary-text"
         >
           Category
         </label>
         <select
-          id="service-filter-category"
+          id={categoryId}
           value={category}
           onChange={(e) => onCategoryChange(e.target.value)}
-          className="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-800"
+          className="mt-2 h-11 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
         >
           <option value="">All Categories</option>
           {SERVICE_CATEGORY_CONFIG.map((cat) => (
@@ -44,55 +59,55 @@ export function ServiceFilters({
         </select>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <div>
+      <div className="grid min-w-0 grid-cols-2 gap-2.5">
+        <div className="min-w-0">
           <label
-            htmlFor="service-filter-min-price"
-            className="block text-xs font-semibold text-neutral-700"
+            htmlFor={minPriceId}
+            className="block text-[11px] font-semibold uppercase tracking-wider text-secondary-text"
           >
             Min Price (₹)
           </label>
           <Input
-            id="service-filter-min-price"
+            id={minPriceId}
             type="number"
             min="0"
             placeholder="50"
             value={minPriceRupees}
             onChange={(e) => onMinPriceChange(e.target.value)}
-            className="mt-1"
+            className="mt-1.5 min-h-[42px] min-w-0 tabular-nums"
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label
-            htmlFor="service-filter-max-price"
-            className="block text-xs font-semibold text-neutral-700"
+            htmlFor={maxPriceId}
+            className="block text-[11px] font-semibold uppercase tracking-wider text-secondary-text"
           >
             Max Price (₹)
           </label>
           <Input
-            id="service-filter-max-price"
+            id={maxPriceId}
             type="number"
             min="0"
             placeholder="5000"
             value={maxPriceRupees}
             onChange={(e) => onMaxPriceChange(e.target.value)}
-            className="mt-1"
+            className="mt-1.5 min-h-[42px] min-w-0 tabular-nums"
           />
         </div>
       </div>
 
       <div>
         <label
-          htmlFor="service-filter-delivery"
-          className="block text-xs font-semibold text-neutral-700"
+          htmlFor={deliveryId}
+          className="block text-[11px] font-semibold uppercase tracking-wider text-secondary-text"
         >
           Max Delivery Time
         </label>
         <select
-          id="service-filter-delivery"
+          id={deliveryId}
           value={maxDeliveryDays}
           onChange={(e) => onMaxDeliveryChange(e.target.value)}
-          className="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-800"
+          className="mt-2 h-11 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
         >
           <option value="">Any timeline</option>
           <option value="1">Up to 1 day</option>
