@@ -5,6 +5,18 @@
 @tailwind utilities;
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    max-width: 100%;
+  }
+
   html {
     scroll-behavior: smooth;
   }

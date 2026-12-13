@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useRoutes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../app/router.jsx';
@@ -279,5 +279,87 @@ describe('CampusX Phase 3 Rental Marketplace & Listing Management UI', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Sign in to CampusX/i })).toBeInTheDocument();
     });
+  });
+
+  it('opens mobile filter bottom sheet, applies and clears draft filters, and closes on Escape', async () => {
+    rentalApi.listRentals.mockResolvedValue({
+      success: true,
+      data: { items: [SAMPLE_LISTING] },
+      meta: { page: 1, limit: 12, total: 1, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+    });
+
+    renderWithStudent('/rentals');
+
+    await waitFor(() => {
+      expect(screen.getByText('Casio FX-991EX Scientific Calculator')).toBeInTheDocument();
+    });
+
+    // RentalCard image renders cleanly with object-contain and readable card content
+    const cardImg = screen.getByRole('img', { name: 'Calculator' });
+    expect(cardImg).toHaveClass('object-contain');
+    expect(screen.getByText('Casio')).toBeInTheDocument();
+    expect(screen.getByText('Central Library Desk')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /View Details/i })).toHaveAttribute(
+      'href',
+      '/rentals/listing-1'
+    );
+
+    // Open mobile filter sheet
+    fireEvent.click(screen.getByRole('button', { name: /^Filters$/i }));
+    const dialog = screen.getByRole('dialog', { name: /Filter Listings/i });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+
+    const dialogQueries = within(dialog);
+    fireEvent.click(dialogQueries.getByRole('button', { name: 'Engineering' }));
+    fireEvent.change(dialogQueries.getByLabelText(/Minimum daily price in rupees/i), {
+      target: { value: '25' },
+    });
+    fireEvent.click(dialogQueries.getByRole('button', { name: /Apply Filters/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(rentalApi.listRentals).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          category: 'ENGINEERING',
+          minPrice: 2500,
+        })
+      );
+    });
+
+    // Reopen and close via Escape
+    fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('provides mobile navigation menu with Notifications and Logout plus CampusX branding', async () => {
+    rentalApi.listRentals.mockResolvedValue({
+      success: true,
+      data: { items: [] },
+      meta: { page: 1, limit: 12, total: 0, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+    });
+
+    renderWithStudent('/rentals');
+
+    expect(screen.getByText('CampusX')).toBeInTheDocument();
+    const menuBtn = screen.getByRole('button', { name: /Open navigation menu/i });
+    fireEvent.click(menuBtn);
+
+    const mobileNav = screen.getByRole('navigation', { name: /Mobile navigation/i });
+    const navQueries = within(mobileNav);
+    expect(navQueries.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(navQueries.getByRole('link', { name: 'Rentals' })).toHaveAttribute('href', '/rentals');
+    expect(navQueries.getByRole('link', { name: 'Services' })).toHaveAttribute('href', '/services');
+    expect(navQueries.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
+    expect(navQueries.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile');
+    expect(navQueries.getByRole('link', { name: 'Notifications' })).toHaveAttribute(
+      'href',
+      '/dashboard/notifications'
+    );
+    expect(navQueries.getByRole('button', { name: /Logout/i })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('navigation', { name: /Mobile navigation/i })).not.toBeInTheDocument();
   });
 });

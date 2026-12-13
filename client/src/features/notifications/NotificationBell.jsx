@@ -10,7 +10,7 @@ import {
 import { resolveNotificationHref } from './notificationUtils.js';
 import { formatISTTimestamp } from '../../utils/formatters.js';
 
-export function NotificationBell() {
+export function NotificationBell({ popoverClassName = 'right-0' } = {}) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
   const navigate = useNavigate();
@@ -54,18 +54,20 @@ export function NotificationBell() {
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Open notifications"
         aria-expanded={open}
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-outline bg-surface text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface"
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-outline bg-surface text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold tabular-nums text-on-primary">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold tabular-nums text-on-primary">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="cx-glass absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl shadow-elevated sm:w-96">
+        <div
+          className={`cx-glass absolute z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-surface/95 shadow-elevated sm:w-96 ${popoverClassName}`}
+        >
           <div className="flex items-center justify-between border-b border-outline px-4 py-3">
             <div>
               <p className="text-sm font-bold text-on-surface">Notifications</p>
