@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   BarChart3,
   Briefcase,
-  ChevronDown,
   Flag,
   Home,
   LogOut,
@@ -21,7 +20,7 @@ import {
 import toast from 'react-hot-toast';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ApiHealthBadge } from '../components/common/ApiHealthBadge.jsx';
-import { Badge } from '../components/ui/Badge.jsx';
+import BranchedMenu from '../components/ui/BranchedMenu.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import GlassSurface from '../components/ui/GlassSurface.jsx';
 import PillNav from '../components/ui/PillNav.jsx';
@@ -41,7 +40,6 @@ const ADMIN_PILL_LINKS = [
 
 const ADMIN_SECTIONS = [
   {
-    id: 'overview',
     heading: 'Overview & Insights',
     links: [
       { to: '/admin', label: 'Overview & Verifications', icon: ShieldCheck },
@@ -50,7 +48,6 @@ const ADMIN_SECTIONS = [
     ],
   },
   {
-    id: 'governance',
     heading: 'Governance & Moderation',
     links: [
       { to: '/admin/users', label: 'Student Directory', icon: Users },
@@ -62,7 +59,6 @@ const ADMIN_SECTIONS = [
     ],
   },
   {
-    id: 'system',
     heading: 'System & Account',
     links: [
       { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText },
@@ -75,19 +71,22 @@ const ADMIN_SECTIONS = [
 
 export function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [openGroups, setOpenGroups] = useState(() => ({
-    overview: true,
-    governance: true,
-    system: true,
-  }));
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const drawerCloseBtnRef = useRef(null);
-  const drawerTriggerRef = useRef(null);
+
+  const branchedSections = ADMIN_SECTIONS.map((section) => ({
+    label: section.heading,
+    children: section.links.map(({ to, label, icon: Icon }) => ({
+      value: to,
+      to,
+      label,
+      icon: <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />,
+    })),
+  }));
 
   const sortedTargets = ADMIN_SECTIONS.flatMap((section) => section.links).sort(
-    (a, b) => b.to.length - a.to.length
+    (a, b) => b.to.length - a.to.length,
   );
   const activeRoute =
     sortedTargets.find((item) => {
@@ -97,165 +96,77 @@ export function AdminLayout() {
       return pathname === item.to || pathname.startsWith(`${item.to}/`);
     })?.to ?? '';
 
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!sidebarOpen) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const focusTimer = window.setTimeout(() => {
-      drawerCloseBtnRef.current?.focus();
-    }, 0);
-
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setSidebarOpen(false);
-        drawerTriggerRef.current?.focus();
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.body.style.overflow = prevOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [sidebarOpen]);
-
-  function toggleGroup(id) {
-    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
-  }
-
   async function handleLogout() {
-    setSidebarOpen(false);
     await logout();
     toast.success('Signed out.');
     navigate('/login');
   }
 
-  const collegeScopeLabel =
-    user?.role === 'SUPER_ADMIN'
-      ? 'Platform Scope'
-      : user?.college?.name || 'College Admin';
-
   return (
-    <div className="flex min-h-screen w-full min-w-0 bg-background text-on-background">
+    <div className="flex min-h-screen bg-background text-on-background">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/55 backdrop-blur-sm lg:hidden"
-          onClick={() => {
-            setSidebarOpen(false);
-            drawerTriggerRef.current?.focus();
-          }}
+          className="fixed inset-0 z-30 bg-secondary/50 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
       )}
 
       <aside
-        id="admin-workspace-sidebar"
-        aria-label="Admin sidebar"
         className={[
-          'fixed inset-y-0 left-0 z-40 flex w-[264px] max-w-[85vw] shrink-0 flex-col bg-secondary text-on-secondary transition-transform duration-surface-enter lg:static lg:max-w-none lg:translate-x-0',
-          sidebarOpen ? 'translate-x-0 shadow-modal' : '-translate-x-full',
+          'fixed inset-y-0 left-0 z-40 flex w-[272px] shrink-0 flex-col bg-secondary text-on-secondary transition-transform duration-surface-enter lg:static lg:translate-x-0',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         ].join(' ')}
       >
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-on-secondary/15 px-4">
-          <Link
-            to="/admin"
-            onClick={() => setSidebarOpen(false)}
-            className="inline-flex min-w-0 items-center gap-2.5 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary ring-1 ring-white/20">
+        <div className="flex h-16 items-center justify-between border-b border-on-secondary/15 px-5">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-on-primary">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span className="truncate font-title text-base font-extrabold text-on-secondary">
-              CampusX <span className="font-semibold text-on-secondary/75">Admin</span>
+            <span className="font-title text-base font-extrabold text-on-secondary">
+              CampusX <span className="text-on-secondary/75">Admin</span>
             </span>
           </Link>
           <button
-            ref={drawerCloseBtnRef}
             type="button"
-            onClick={() => {
-              setSidebarOpen(false);
-              drawerTriggerRef.current?.focus();
-            }}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-secondary/75 transition-colors hover:bg-on-secondary/10 hover:text-on-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+            className="rounded-lg p-1.5 text-on-secondary/70 hover:bg-on-secondary/10 lg:hidden"
             aria-label="Close admin sidebar"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <nav
-          aria-label="Admin sections"
-          className="flex flex-1 flex-col justify-between overflow-y-auto px-3 py-4"
-        >
-          <div className="space-y-4">
-            {ADMIN_SECTIONS.map((section) => {
-              const isOpen = openGroups[section.id];
-              return (
-                <div key={section.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(section.id)}
-                    aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-wider text-on-secondary/60 transition-colors hover:text-on-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                  >
-                    <span>{section.heading}</span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                        isOpen ? 'rotate-0' : '-rotate-90'
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
+        <div className="flex flex-1 flex-col justify-between overflow-y-auto px-3 py-5">
+          <BranchedMenu
+            items={branchedSections}
+            defaultOpen={[0, 1, 2]}
+            activeValue={activeRoute}
+            LinkComponent={Link}
+            onSelect={() => setSidebarOpen(false)}
+            color="#f5f5f5"
+            accentColor="#ffffff"
+            lineColor="#3f3f46"
+            width={244}
+            rowHeight={34}
+            indent={34}
+            trunk={12}
+            radius={9}
+            lineWidth={1.5}
+            fontSize={13}
+            drawDuration={350}
+            foldDuration={260}
+            className="w-full"
+          />
 
-                  {isOpen && (
-                    <ul className="mt-1 space-y-0.5">
-                      {section.links.map(({ to, label, icon: Icon }) => {
-                        const active = activeRoute === to;
-                        return (
-                          <li key={to}>
-                            <Link
-                              to={to}
-                              onClick={() => setSidebarOpen(false)}
-                              aria-current={active ? 'page' : undefined}
-                              className={[
-                                'flex min-h-[38px] items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
-                                active
-                                  ? 'bg-surface font-semibold text-primary shadow-card'
-                                  : 'font-medium text-on-secondary/80 hover:bg-on-secondary/10 hover:text-on-secondary',
-                              ].join(' ')}
-                            >
-                              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                              <span className="truncate">{label}</span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-5 border-t border-on-secondary/15 pt-4">
-            <div className="mb-3 rounded-xl border border-on-secondary/15 bg-on-secondary/5 px-3 py-2.5">
-              <p className="truncate text-xs font-semibold text-on-secondary">
-                {user?.fullName || 'Administrator'}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] text-on-secondary/65">
-                {user?.role} • {collegeScopeLabel}
-              </p>
+          <div className="border-t border-on-secondary/15 pt-4">
+            <div className="mb-3 px-3">
+              <p className="truncate text-xs font-semibold text-on-secondary">{user?.fullName}</p>
+              <p className="truncate text-[11px] text-on-secondary/65">{user?.role}</p>
             </div>
             <Button
               variant="outline"
-              size="md"
+              size="sm"
               className="w-full border-on-secondary/25 bg-on-secondary/10 text-on-secondary hover:bg-on-secondary/20"
               onClick={handleLogout}
             >
@@ -263,7 +174,7 @@ export function AdminLayout() {
               Logout
             </Button>
           </div>
-        </nav>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -273,7 +184,7 @@ export function AdminLayout() {
             height="auto"
             borderRadius={999}
             refraction={false}
-            backgroundOpacity={0.82}
+            backgroundOpacity={0.78}
             saturation={0}
             redOffset={0}
             greenOffset={0}
@@ -281,26 +192,20 @@ export function AdminLayout() {
             style={{ overflow: 'visible' }}
             className="border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
           >
-            <div className="flex h-14 min-w-0 items-center justify-between gap-2.5 px-3 sm:px-4">
+            <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
               <div className="flex min-w-0 items-center gap-2.5">
-                <Link
-                  to="/admin"
-                  aria-label="CampusX Admin Home"
-                  className="inline-flex min-w-0 items-center gap-2 rounded-full py-0.5 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  className="rounded-full border border-outline bg-surface/90 p-2 text-on-surface hover:bg-surface-container-low lg:hidden"
+                  aria-label="Open admin sidebar"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
-                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="truncate font-display text-sm font-extrabold tracking-tight text-on-surface">
-                    CampusX Admin
-                  </span>
-                </Link>
-
-                <span className="hidden truncate font-title text-sm font-bold text-on-surface lg:inline xl:hidden">
+                  <Menu className="h-4 w-4" />
+                </button>
+                <h1 className="truncate font-title text-sm font-bold text-on-surface sm:text-base xl:hidden">
                   Admin &amp; Moderation Console
-                </span>
-
-                <div className="hidden min-w-0 xl:block">
+                </h1>
+                <div className="hidden xl:block">
                   <PillNav
                     items={ADMIN_PILL_LINKS}
                     activeHref={
@@ -324,31 +229,14 @@ export function AdminLayout() {
                   />
                 </div>
               </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <Badge variant="neutral" className="hidden max-w-[180px] truncate md:inline-flex">
-                  {collegeScopeLabel}
-                </Badge>
-                <div className="hidden sm:block">
-                  <ApiHealthBadge />
-                </div>
-                <button
-                  ref={drawerTriggerRef}
-                  type="button"
-                  onClick={() => setSidebarOpen(true)}
-                  aria-expanded={sidebarOpen}
-                  aria-controls="admin-workspace-sidebar"
-                  aria-label="Open admin sidebar"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-outline bg-surface text-on-surface transition-colors hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
-                >
-                  <Menu className="h-4 w-4" aria-hidden="true" />
-                </button>
+              <div className="shrink-0">
+                <ApiHealthBadge />
               </div>
             </div>
           </GlassSurface>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
           {user?.role === 'ADMIN' && !user?.collegeId && (
             <div
               role="alert"

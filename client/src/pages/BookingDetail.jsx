@@ -40,13 +40,16 @@ import {
 } from '../features/bookings/bookingHooks.js';
 import { cancelBookingFormSchema } from '../features/bookings/bookingSchemas.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { useSocket } from '../hooks/useSocket.js';
 import { formatISTTimestamp, formatPaiseToINR } from '../utils/formatters.js';
 
 export function BookingDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const detailQuery = useBookingDetailsQuery(id);
+  const { isConnected, hasProvider } = useSocket();
+  const fallbackPollInterval = hasProvider && !isConnected ? 15000 : false;
+  const detailQuery = useBookingDetailsQuery(id, { refetchInterval: fallbackPollInterval });
   const acceptMutation = useAcceptBookingMutation();
   const rejectMutation = useRejectBookingMutation();
   const cancelMutation = useCancelBookingMutation();
@@ -65,6 +68,7 @@ export function BookingDetail() {
           bookingFromCache.status
         )
     ),
+    refetchInterval: fallbackPollInterval,
   });
 
   const cancelForm = useForm({

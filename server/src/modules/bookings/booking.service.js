@@ -16,6 +16,7 @@ import { findConflictingBooking } from './availability.service.js';
 import { calculateBookingPrice } from './pricing.service.js';
 import { createAndEmitNotification } from '../notifications/notification.service.js';
 import { NOTIFICATION_TYPE } from '../notifications/notificationTypes.js';
+import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
 
 const SAFE_ITEM_POPULATE = 'title category condition pickupLocation status images';
 const SAFE_USER_POPULATE = 'fullName department academicYear profileImage';
@@ -346,6 +347,10 @@ export async function createBooking(user, { itemId, startDate, endDate, idempote
           entityId: populated.id,
           idempotencyKey: `booking_requested:${populated.id}`,
         });
+        emitBookingDomainEvents({
+          booking: populated,
+          action: 'BOOKING_REQUESTED',
+        });
       }
       return { booking: populated, idempotentReplay: isReplay };
     } catch (error) {
@@ -439,6 +444,10 @@ export async function acceptBooking(ownerUser, bookingId) {
       entityId: populated.id,
       idempotencyKey: `booking_accepted:${populated.id}`,
     });
+    emitBookingDomainEvents({
+      booking: populated,
+      action: 'BOOKING_ACCEPTED',
+    });
     return populated;
   }
 
@@ -522,6 +531,10 @@ export async function rejectBooking(ownerUser, bookingId, { reason = '' } = {}) 
       entityType: 'BOOKING',
       entityId: populated.id,
       idempotencyKey: `booking_rejected:${populated.id}`,
+    });
+    emitBookingDomainEvents({
+      booking: populated,
+      action: 'BOOKING_REJECTED',
     });
     return populated;
   }
@@ -634,7 +647,12 @@ export async function cancelBooking(renterUser, bookingId, { reason }) {
     return cancelledDoc;
   });
 
-  return populateBookingDoc(updated);
+  const populated = await populateBookingDoc(updated);
+  emitBookingDomainEvents({
+    booking: populated,
+    action: 'BOOKING_CANCELLED',
+  });
+  return populated;
 }
 
 export async function listMyBookings(user, query) {

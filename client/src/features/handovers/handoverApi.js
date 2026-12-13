@@ -11,8 +11,9 @@ export const handoverApi = {
     return res.data;
   },
 
-  async consumePickupCode(code) {
-    const res = await api.post('/handovers/pickup/consume', { code });
+  async consumePickupCode(payload) {
+    const body = typeof payload === 'string' ? { code: payload } : payload;
+    const res = await api.post('/handovers/pickup/consume', body);
     return res.data;
   },
 
@@ -21,8 +22,9 @@ export const handoverApi = {
     return res.data;
   },
 
-  async consumeReturnCode(code) {
-    const res = await api.post('/handovers/return/consume', { code });
+  async consumeReturnCode(payload) {
+    const body = typeof payload === 'string' ? { code: payload } : payload;
+    const res = await api.post('/handovers/return/consume', body);
     return res.data;
   },
 };

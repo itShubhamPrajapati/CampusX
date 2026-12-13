@@ -103,16 +103,14 @@ export function AdminSettings() {
   }
 
   return (
-    <div className="cx-enter min-w-0 space-y-6">
-      <div className="flex items-center gap-3 rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-6">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-outline bg-background text-primary">
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
           <Settings className="h-5 w-5" aria-hidden="true" />
         </span>
-        <div className="min-w-0">
-          <h1 className="font-display text-xl font-extrabold text-on-surface sm:text-2xl">
-            Platform Settings
-          </h1>
-          <p className="text-sm text-secondary-text">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-neutral-900">Platform Settings</h1>
+          <p className="text-sm text-neutral-600">
             Configure campus-level announcements and SUPER_ADMIN global marketplace availability.
           </p>
         </div>

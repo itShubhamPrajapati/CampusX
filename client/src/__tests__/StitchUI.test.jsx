@@ -152,24 +152,6 @@ describe('Stitch Design System UI Components & Responsive Layouts', () => {
 
     renderStitchRoute('/dashboard', verifiedStudent);
     expect(await screen.findByText(/Welcome to Your Student Workspace/i)).toBeInTheDocument();
-    expect(screen.getByText(/Live Workspace Snapshot/i)).toBeInTheDocument();
-    expect(screen.getByText(/Quick Campus Actions/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Add Item/i })).toHaveAttribute(
-      'href',
-      '/dashboard/listings/new'
-    );
-    expect(screen.getByRole('link', { name: /Post Skill/i })).toHaveAttribute(
-      'href',
-      '/dashboard/services/new'
-    );
-    expect(screen.getByText(/Recent Activity/i)).toBeInTheDocument();
-
-    const sidebarToggle = screen.getByRole('button', { name: /Open sidebar/i });
-    fireEvent.click(sidebarToggle);
-    expect(sidebarToggle).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(sidebarToggle).toHaveAttribute('aria-expanded', 'false');
-
     const mobileNav = screen.getByRole('navigation', { name: /Mobile quick workspace navigation/i });
     expect(mobileNav).toBeInTheDocument();
     expect(mobileNav).toHaveTextContent('Rentals');

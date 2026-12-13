@@ -14,6 +14,7 @@ import {
   emitNotificationEvent,
 } from '../notifications/notification.service.js';
 import { NOTIFICATION_TYPE } from '../notifications/notificationTypes.js';
+import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
 import { recordAuditLog } from '../admin/adminAudit.service.js';
 import { applyScopeMatch, resolveAdminCollegeScope } from '../admin/adminScope.js';
 
@@ -202,6 +203,14 @@ export async function openDispute({ user, bookingId, payload, files = [] }) {
     for (const notif of txResult.notifications || []) {
       emitNotificationEvent(notif);
     }
+
+    emitBookingDomainEvents({
+      booking: txResult.booking,
+      action: 'DISPUTE_OPENED',
+      handover: { type: 'RETURN', status: 'REVOKED' },
+      depositHold: txResult.depositHold,
+      dispute: txResult.dispute,
+    });
 
     return {
       dispute: sanitizeDispute(txResult.dispute),
@@ -465,6 +474,12 @@ export async function adminMarkDisputeUnderReview(adminUser, disputeId) {
     );
   }
 
+  emitBookingDomainEvents({
+    booking: { _id: updated.bookingId, ownerId: updated.ownerId, renterId: updated.renterId, collegeId: updated.collegeId, status: 'DISPUTED' },
+    action: 'DISPUTE_UNDER_REVIEW',
+    dispute: updated,
+  });
+
   return sanitizeDispute(updated);
 }
 
@@ -628,6 +643,13 @@ export async function adminResolveDispute({
   for (const notif of txResult.notifications || []) {
     emitNotificationEvent(notif);
   }
+
+  emitBookingDomainEvents({
+    booking: txResult.booking,
+    action: 'DISPUTE_RESOLVED',
+    depositHold: txResult.depositHold,
+    dispute: txResult.dispute,
+  });
 
   return {
     dispute: sanitizeDispute(txResult.dispute),

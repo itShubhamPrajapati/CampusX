@@ -16,6 +16,7 @@ export function SocketProvider({ children }) {
   const { isAuthenticated, accessToken } = useAuth();
   const queryClient = useQueryClient();
   const socketRef = useRef(null);
+  const seenEventIdsRef = useRef(new Set());
   const [socketInstance, setSocketInstance] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionState, setConnectionState] = useState('disconnected'); // disconnected | connecting | connected | reconnecting
@@ -58,6 +59,87 @@ export function SocketProvider({ children }) {
 
     socket.io.on('reconnect_attempt', () => {
       setConnectionState('reconnecting');
+    });
+
+    socket.io.on('reconnect', () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['booking-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['handover-status'] });
+      queryClient.invalidateQueries({ queryKey: ['deposit-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['deposit-ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['disputes'] });
+    });
+
+    const isFreshEvent = (payload) => {
+      const eventId = payload?.eventId;
+      if (!eventId) return true;
+      const seen = seenEventIdsRef.current;
+      if (seen.has(eventId)) return false;
+      seen.add(eventId);
+      if (seen.size > 200) {
+        const oldest = seen.values().next().value;
+        seen.delete(oldest);
+      }
+      return true;
+    };
+
+    socket.on('booking:updated', (payload) => {
+      if (!isFreshEvent(payload)) return;
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      if (payload?.bookingId) {
+        queryClient.invalidateQueries({ queryKey: ['booking-detail', payload.bookingId] });
+        queryClient.invalidateQueries({ queryKey: ['handover-status', payload.bookingId] });
+      }
+      if (payload?.itemId) {
+        queryClient.invalidateQueries({ queryKey: ['rental-availability', payload.itemId] });
+        queryClient.invalidateQueries({ queryKey: ['rental-availability-check', payload.itemId] });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['rental-availability'] });
+        queryClient.invalidateQueries({ queryKey: ['rental-availability-check'] });
+      }
+    });
+
+    socket.on('handover:updated', (payload) => {
+      if (!isFreshEvent(payload)) return;
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      if (payload?.bookingId) {
+        queryClient.invalidateQueries({ queryKey: ['handover-status', payload.bookingId] });
+        queryClient.invalidateQueries({ queryKey: ['booking-detail', payload.bookingId] });
+      }
+    });
+
+    socket.on('deposit:updated', (payload) => {
+      if (!isFreshEvent(payload)) return;
+      queryClient.invalidateQueries({ queryKey: ['deposits'] });
+      if (payload?.bookingId) {
+        queryClient.invalidateQueries({ queryKey: ['deposit-detail', payload.bookingId] });
+        queryClient.invalidateQueries({ queryKey: ['deposit-ledger', payload.bookingId] });
+        queryClient.invalidateQueries({ queryKey: ['booking-detail', payload.bookingId] });
+      }
+    });
+
+    socket.on('dispute:updated', (payload) => {
+      if (!isFreshEvent(payload)) return;
+      queryClient.invalidateQueries({ queryKey: ['disputes'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-disputes'] });
+      queryClient.invalidateQueries({ queryKey: ['dispute-detail'] });
+      if (payload?.bookingId) {
+        queryClient.invalidateQueries({ queryKey: ['booking-detail', payload.bookingId] });
+        queryClient.invalidateQueries({ queryKey: ['deposit-detail', payload.bookingId] });
+        queryClient.invalidateQueries({ queryKey: ['deposit-ledger', payload.bookingId] });
+      }
+    });
+
+    socket.on('payment:updated', (payload) => {
+      if (!isFreshEvent(payload)) return;
+      queryClient.invalidateQueries({ queryKey: ['payments'] });
+      if (payload?.bookingId) {
+        queryClient.invalidateQueries({ queryKey: ['booking-detail', payload.bookingId] });
+        queryClient.invalidateQueries({ queryKey: ['deposit-detail', payload.bookingId] });
+        queryClient.invalidateQueries({ queryKey: ['deposit-ledger', payload.bookingId] });
+      }
     });
 
     socket.on('connect_error', () => {
@@ -169,6 +251,7 @@ export function SocketProvider({ children }) {
 
   const value = useMemo(
     () => ({
+      hasProvider: true,
       socket: socketInstance,
       isConnected,
       connectionState,

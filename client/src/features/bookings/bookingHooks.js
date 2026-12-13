@@ -35,11 +35,12 @@ export function useReceivedBookingsQuery(params, { enabled = true } = {}) {
   });
 }
 
-export function useBookingDetailsQuery(id, { enabled = true } = {}) {
+export function useBookingDetailsQuery(id, { enabled = true, refetchInterval = false } = {}) {
   return useQuery({
     queryKey: ['booking-detail', id],
     queryFn: () => bookingApi.getBookingDetails(id),
     enabled: Boolean(id) && enabled,
+    refetchInterval,
     retry: false,
   });
 }

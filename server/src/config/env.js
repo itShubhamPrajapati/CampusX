@@ -115,6 +115,7 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
     RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional().default(''),
     RAZORPAY_CURRENCY: z.enum(['INR']).default('INR'),
     QR_HANDOVER_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+    MANUAL_HANDOVER_TTL_MINUTES: z.coerce.number().int().min(1).max(30).default(5),
     MAX_DISPUTE_EVIDENCE_IMAGES: z.coerce.number().int().min(1).max(5).default(3),
     MAX_DISPUTE_EVIDENCE_IMAGE_SIZE_MB: z.coerce.number().int().min(1).max(10).default(5),
 
