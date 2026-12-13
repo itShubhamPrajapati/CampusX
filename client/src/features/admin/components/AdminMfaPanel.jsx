@@ -82,11 +82,11 @@ export function AdminMfaPanel() {
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 shadow-card">
+    <div className="min-w-0 space-y-4 rounded-xl border border-outline bg-surface p-5 shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-neutral-900" aria-hidden="true" />
-          <h3 className="font-display text-base font-bold text-neutral-900">
+        <div className="flex min-w-0 items-center gap-2">
+          <ShieldCheck className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+          <h3 className="font-display text-base font-bold text-on-surface">
             Administrator TOTP Two-Factor Authentication
           </h3>
         </div>
@@ -95,18 +95,18 @@ export function AdminMfaPanel() {
         </Badge>
       </div>
 
-      <p className="text-xs text-neutral-600">
+      <p className="text-xs leading-relaxed text-secondary-text">
         Protect privileged admin actions with an authenticator app and single-use recovery codes.
       </p>
 
       {recoveryCodes.length > 0 && (
-        <div className="rounded-xl border border-neutral-300 bg-neutral-50 p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-neutral-900">
+        <div className="rounded-xl border border-outline-variant bg-background p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-on-surface">
             Single-Use Recovery Codes (Shown Once)
           </p>
-          <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-xs text-neutral-900 sm:grid-cols-4">
+          <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-xs text-on-surface sm:grid-cols-4">
             {recoveryCodes.map((rc) => (
-              <span key={rc} className="rounded border border-neutral-300 bg-white px-2 py-1 text-center">
+              <span key={rc} className="rounded-lg border border-outline bg-surface px-2 py-1.5 text-center">
                 {rc}
               </span>
             ))}
@@ -115,20 +115,20 @@ export function AdminMfaPanel() {
       )}
 
       {!status.enabled && !enrollment && (
-        <Button type="button" size="sm" isLoading={busy} onClick={handleStartEnroll}>
+        <Button type="button" size="md" isLoading={busy} onClick={handleStartEnroll}>
           Set Up Authenticator App
         </Button>
       )}
 
       {!status.enabled && enrollment && (
-        <form onSubmit={handleConfirmEnroll} className="space-y-4 border-t border-neutral-100 pt-4">
+        <form onSubmit={handleConfirmEnroll} className="space-y-4 border-t border-outline pt-4">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <div className="rounded-xl border border-neutral-300 bg-white p-3">
+            <div className="rounded-xl border border-outline bg-white p-3">
               <QRCodeSVG value={enrollment.otpauthUri} size={136} bgColor="#ffffff" fgColor="#111111" />
             </div>
-            <div className="space-y-1 text-xs text-neutral-700">
-              <p className="font-semibold text-neutral-900">Manual Key:</p>
-              <code className="block rounded border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 font-mono text-neutral-900">
+            <div className="min-w-0 flex-1 space-y-1 text-xs text-on-surface">
+              <p className="font-semibold">Manual Key:</p>
+              <code className="block break-all rounded-lg border border-outline bg-background px-2.5 py-2 font-mono text-on-surface">
                 {enrollment.manualSecret}
               </code>
             </div>
@@ -137,28 +137,30 @@ export function AdminMfaPanel() {
             <input
               type="password"
               required
+              aria-label="Current admin password"
               placeholder="Current admin password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="rounded-xl border border-neutral-300 px-3 py-2 text-sm text-neutral-900"
+              className="min-h-[42px] w-full rounded-lg border border-outline bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
             <input
               type="text"
               required
+              aria-label="6-digit authenticator code"
               placeholder="6-digit authenticator code"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="rounded-xl border border-neutral-300 px-3 py-2 text-sm text-neutral-900"
+              className="min-h-[42px] w-full rounded-lg border border-outline bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
           </div>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" isLoading={busy}>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="md" isLoading={busy}>
               Confirm &amp; Enable MFA
             </Button>
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="md"
               onClick={() => setEnrollment(null)}
             >
               Cancel
@@ -168,29 +170,31 @@ export function AdminMfaPanel() {
       )}
 
       {status.enabled && (
-        <form onSubmit={handleDisable} className="space-y-3 border-t border-neutral-100 pt-4">
-          <p className="text-xs text-neutral-600">
-            Remaining unused recovery codes: <strong>{status.remainingRecoveryCodes}</strong>
+        <form onSubmit={handleDisable} className="space-y-3 border-t border-outline pt-4">
+          <p className="text-xs text-secondary-text">
+            Remaining unused recovery codes: <strong className="text-on-surface">{status.remainingRecoveryCodes}</strong>
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <input
               type="password"
               required
+              aria-label="Current password to disable MFA"
               placeholder="Current password to disable MFA"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="rounded-xl border border-neutral-300 px-3 py-2 text-sm text-neutral-900"
+              className="min-h-[42px] w-full rounded-lg border border-outline bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
             <input
               type="text"
               required
+              aria-label="6-digit TOTP or recovery code"
               placeholder="6-digit TOTP or recovery code"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="rounded-xl border border-neutral-300 px-3 py-2 text-sm text-neutral-900"
+              className="min-h-[42px] w-full rounded-lg border border-outline bg-surface px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
           </div>
-          <Button type="submit" variant="outline" size="sm" isLoading={busy}>
+          <Button type="submit" variant="outline" size="md" isLoading={busy}>
             Disable Admin MFA
           </Button>
         </form>

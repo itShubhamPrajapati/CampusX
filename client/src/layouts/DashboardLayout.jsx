@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Briefcase,
   CalendarCheck,
+  ChevronDown,
   GraduationCap,
   Home,
   Inbox,
@@ -25,10 +26,11 @@ import {
 import toast from 'react-hot-toast';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ApiHealthBadge } from '../components/common/ApiHealthBadge.jsx';
-import BranchedMenu from '../components/ui/BranchedMenu.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import GlassSurface from '../components/ui/GlassSurface.jsx';
 import PillNav from '../components/ui/PillNav.jsx';
+import { getVerificationBadgeMeta } from '../features/auth/authUtils.js';
 import { NotificationBell } from '../features/notifications/NotificationBell.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 
@@ -42,10 +44,12 @@ const WORKSPACE_PILL_LINKS = [
   { href: '/dashboard/bookings', label: 'Bookings' },
   { href: '/dashboard/service-orders', label: 'Orders' },
   { href: '/dashboard/messages', label: 'Messages' },
+  { href: '/dashboard/notifications', label: 'Notifications' },
 ];
 
 const SIDEBAR_SECTIONS = [
   {
+    id: 'marketplace',
     heading: 'Marketplace',
     links: [
       { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -54,6 +58,7 @@ const SIDEBAR_SECTIONS = [
     ],
   },
   {
+    id: 'activity',
     heading: 'My Activity',
     links: [
       { to: '/dashboard/listings', label: 'My Listings', icon: ListChecks, end: true },
@@ -67,6 +72,7 @@ const SIDEBAR_SECTIONS = [
     ],
   },
   {
+    id: 'account',
     heading: 'Account',
     links: [
       { to: '/dashboard/messages', label: 'Messages', icon: MessageSquare },
@@ -84,22 +90,20 @@ const SIDEBAR_SECTIONS = [
 
 export function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState(() => ({
+    marketplace: true,
+    activity: true,
+    account: true,
+  }));
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-
-  const branchedSections = SIDEBAR_SECTIONS.map((section) => ({
-    label: section.heading,
-    children: section.links.map(({ to, label, icon: Icon }) => ({
-      value: to,
-      to,
-      label,
-      icon: <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />,
-    })),
-  }));
+  const drawerCloseBtnRef = useRef(null);
+  const drawerTriggerRef = useRef(null);
+  const badgeMeta = getVerificationBadgeMeta(user);
 
   const sortedTargets = SIDEBAR_SECTIONS.flatMap((section) => section.links).sort(
-    (a, b) => b.to.length - a.to.length,
+    (a, b) => b.to.length - a.to.length
   );
   const activeRoute =
     sortedTargets.find((item) => {
@@ -109,80 +113,166 @@ export function DashboardLayout() {
       return pathname === item.to || pathname.startsWith(`${item.to}/`);
     })?.to ?? '';
 
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      drawerCloseBtnRef.current?.focus();
+    }, 0);
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSidebarOpen(false);
+        drawerTriggerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [sidebarOpen]);
+
+  function toggleGroup(id) {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
   async function handleLogout() {
+    setSidebarOpen(false);
     await logout();
     toast.success('Signed out.');
     navigate('/login');
   }
 
   return (
-    <div className="flex min-h-screen bg-background text-on-background">
+    <div className="flex min-h-screen w-full min-w-0 bg-background text-on-background">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-secondary/45 backdrop-blur-sm lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm lg:hidden"
+          onClick={() => {
+            setSidebarOpen(false);
+            drawerTriggerRef.current?.focus();
+          }}
           aria-hidden="true"
         />
       )}
 
       <aside
+        id="student-workspace-sidebar"
+        aria-label="Student workspace sidebar"
         className={[
-          'fixed inset-y-0 left-0 z-40 flex w-[272px] shrink-0 flex-col border-r border-outline bg-surface/95 backdrop-blur-md transition-transform duration-surface-enter lg:static lg:translate-x-0 lg:bg-surface lg:backdrop-blur-none',
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+          'fixed inset-y-0 left-0 z-40 flex w-[264px] max-w-[85vw] shrink-0 flex-col border-r border-outline bg-surface/95 backdrop-blur-md transition-transform duration-surface-enter lg:static lg:max-w-none lg:translate-x-0 lg:bg-surface lg:backdrop-blur-none',
+          sidebarOpen ? 'translate-x-0 shadow-modal' : '-translate-x-full',
         ].join(' ')}
       >
-        <div className="flex h-16 items-center justify-between border-b border-outline px-5">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-on-primary">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-outline px-4">
+          <Link
+            to="/"
+            onClick={() => setSidebarOpen(false)}
+            className="inline-flex min-w-0 items-center gap-2.5 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary">
               <GraduationCap className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span className="font-title text-base font-extrabold text-on-surface">
+            <span className="truncate font-title text-base font-extrabold text-on-surface">
               Campus<span className="text-primary">X</span>
             </span>
           </Link>
           <button
+            ref={drawerCloseBtnRef}
             type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="rounded-lg p-1.5 text-on-surface-variant hover:bg-surface-container-low lg:hidden"
+            onClick={() => {
+              setSidebarOpen(false);
+              drawerTriggerRef.current?.focus();
+            }}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
             aria-label="Close sidebar"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex flex-1 flex-col justify-between overflow-y-auto px-3 py-5">
-          <BranchedMenu
-            items={branchedSections}
-            defaultOpen={[0, 1, 2]}
-            activeValue={activeRoute}
-            LinkComponent={Link}
-            onSelect={() => setSidebarOpen(false)}
-            color="#111111"
-            accentColor="#000000"
-            lineColor="#d4d4d4"
-            width={244}
-            rowHeight={34}
-            indent={34}
-            trunk={12}
-            radius={9}
-            lineWidth={1.5}
-            fontSize={13}
-            drawDuration={350}
-            foldDuration={260}
-            className="w-full"
-          />
+        <nav
+          aria-label="Student sections"
+          className="flex flex-1 flex-col justify-between overflow-y-auto px-3 py-4"
+        >
+          <div className="space-y-4">
+            {SIDEBAR_SECTIONS.map((section) => {
+              const isOpen = openGroups[section.id];
+              return (
+                <div key={section.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(section.id)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-wider text-secondary-text transition-colors hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <span>{section.heading}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                        isOpen ? 'rotate-0' : '-rotate-90'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
 
-          <div className="border-t border-outline pt-4">
-            <div className="mb-3 px-3">
-              <p className="truncate text-xs font-semibold text-on-surface">{user?.fullName}</p>
-              <p className="truncate text-[11px] text-secondary-text">{user?.email}</p>
+                  {isOpen && (
+                    <ul className="mt-1 space-y-0.5">
+                      {section.links.map(({ to, label, icon: Icon }) => {
+                        const active = activeRoute === to;
+                        return (
+                          <li key={to}>
+                            <Link
+                              to={to}
+                              onClick={() => setSidebarOpen(false)}
+                              aria-current={active ? 'page' : undefined}
+                              className={[
+                                'flex min-h-[38px] items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                                active
+                                  ? 'bg-primary font-semibold text-on-primary shadow-card'
+                                  : 'font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface',
+                              ].join(' ')}
+                            >
+                              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{label}</span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 border-t border-outline pt-4">
+            <div className="mb-3 rounded-xl border border-outline bg-background px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-xs font-semibold text-on-surface">
+                  {user?.fullName || 'Student'}
+                </p>
+                <Badge variant={badgeMeta.variant} className="shrink-0">
+                  {badgeMeta.label}
+                </Badge>
+              </div>
+              <p className="mt-0.5 truncate text-[11px] text-secondary-text">{user?.email}</p>
             </div>
-            <Button variant="outline" size="sm" className="w-full" onClick={handleLogout}>
+            <Button variant="outline" size="md" className="w-full" onClick={handleLogout}>
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Logout
             </Button>
           </div>
-        </div>
+        </nav>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -192,7 +282,7 @@ export function DashboardLayout() {
             height="auto"
             borderRadius={999}
             refraction={false}
-            backgroundOpacity={0.78}
+            backgroundOpacity={0.82}
             saturation={0}
             redOffset={0}
             greenOffset={0}
@@ -200,20 +290,26 @@ export function DashboardLayout() {
             style={{ overflow: 'visible' }}
             className="border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
           >
-            <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
+            <div className="flex h-14 min-w-0 items-center justify-between gap-2.5 px-3 sm:px-4">
               <div className="flex min-w-0 items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setSidebarOpen(true)}
-                  className="rounded-full border border-outline bg-surface/90 p-2 text-on-surface hover:bg-surface-container-low lg:hidden"
-                  aria-label="Open sidebar"
+                <Link
+                  to="/"
+                  aria-label="CampusX Home"
+                  className="inline-flex min-w-0 items-center gap-2 rounded-full py-0.5 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
                 >
-                  <Menu className="h-4 w-4" />
-                </button>
-                <h1 className="truncate font-title text-sm font-bold text-on-surface sm:text-base xl:hidden">
-                  Student Dashboard
-                </h1>
-                <div className="hidden xl:block">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
+                    <GraduationCap className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="truncate font-display text-sm font-extrabold tracking-tight text-on-surface">
+                    CampusX
+                  </span>
+                </Link>
+
+                <span className="hidden truncate font-title text-sm font-bold text-on-surface lg:inline xl:hidden">
+                  Student Workspace
+                </span>
+
+                <div className="hidden min-w-0 xl:block">
                   <PillNav
                     items={WORKSPACE_PILL_LINKS}
                     activeHref={
@@ -237,17 +333,29 @@ export function DashboardLayout() {
                   />
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <NotificationBell />
+
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 <div className="hidden sm:block">
                   <ApiHealthBadge />
                 </div>
+                <NotificationBell popoverClassName="-right-12 lg:right-0" />
+                <button
+                  ref={drawerTriggerRef}
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  aria-expanded={sidebarOpen}
+                  aria-controls="student-workspace-sidebar"
+                  aria-label="Open sidebar"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-outline bg-surface text-on-surface transition-colors hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
+                >
+                  <Menu className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
           </GlassSurface>
         </header>
 
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
+        <main className="min-w-0 flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
           <Outlet />
         </main>
       </div>
@@ -255,13 +363,15 @@ export function DashboardLayout() {
       {/* Floating Glass Pill Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile quick workspace navigation"
-        className="fixed inset-x-3 bottom-3 z-30 mx-auto grid h-14 max-w-md grid-cols-4 rounded-full border border-outline bg-surface/85 p-1 shadow-modal backdrop-blur-md lg:hidden"
+        className="fixed inset-x-3 bottom-3 z-20 mx-auto grid h-14 max-w-md grid-cols-4 rounded-full border border-outline bg-surface/90 p-1 shadow-modal backdrop-blur-md lg:hidden"
       >
         <NavLink
           to="/rentals"
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
-              isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
+            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              isActive
+                ? 'bg-primary text-on-primary shadow-card'
+                : 'text-secondary-text hover:text-on-surface'
             }`
           }
         >
@@ -271,8 +381,10 @@ export function DashboardLayout() {
         <NavLink
           to="/services"
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
-              isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
+            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              isActive
+                ? 'bg-primary text-on-primary shadow-card'
+                : 'text-secondary-text hover:text-on-surface'
             }`
           }
         >
@@ -282,8 +394,10 @@ export function DashboardLayout() {
         <NavLink
           to="/dashboard/bookings"
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
-              isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
+            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              isActive
+                ? 'bg-primary text-on-primary shadow-card'
+                : 'text-secondary-text hover:text-on-surface'
             }`
           }
         >
@@ -294,8 +408,10 @@ export function DashboardLayout() {
           to="/dashboard"
           end
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
-              isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
+            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              isActive
+                ? 'bg-primary text-on-primary shadow-card'
+                : 'text-secondary-text hover:text-on-surface'
             }`
           }
         >
