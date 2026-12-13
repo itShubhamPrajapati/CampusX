@@ -501,4 +501,182 @@ describe('Phase 5 QR Handover, Private Evidence Disputes & Admin Settlement Suit
       'DEPOSIT_FORFEIT_TO_OWNER',
     ]);
   });
+
+  it('Phase 12: issues unambiguous XXXXX-XXXXX manual codes, normalizes input, blocks wrong user/booking, enforces 5-attempt lockout, prevents concurrency replay & backward-supports QR', async () => {
+    const booking1 = await createConfirmedBooking(1, 2);
+    const booking2 = await createConfirmedBooking(5, 6);
+    await Booking.updateMany(
+      { _id: { $in: [booking1.id, booking2.id] } },
+      { $set: { startDate: localDateOffsetStr(0) } }
+    );
+
+    // Generate pickup token #1 -> short XXXXX-XXXXX manual code without O/0/I/L/1
+    const gen1 = await request(app)
+      .post(`/api/v1/bookings/${booking1.id}/handover/pickup-token`)
+      .set('Authorization', `Bearer ${ownerA.token}`);
+    expect(gen1.status).toBe(201);
+    expect(gen1.body.data.manualCode).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{5}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{5}$/);
+    expect(gen1.body.data.token.manualCodeExpiresAt).toBeTruthy();
+
+    // DB stores only hashed manual code (never plaintext manualCode)
+    const dbTok1 = await HandoverToken.findById(gen1.body.data.token.id)
+      .select('+tokenHash +manualCodeHash')
+      .lean();
+    expect(dbTok1.manualCodeHash).toBeTruthy();
+    expect(dbTok1.manualCodeHash).not.toBe(gen1.body.data.manualCode);
+
+    // GET handover status never leaks tokenHash, manualCodeHash, or plaintext manualCode
+    const statusRes = await request(app)
+      .get(`/api/v1/bookings/${booking1.id}/handover`)
+      .set('Authorization', `Bearer ${ownerA.token}`);
+    expect(statusRes.status).toBe(200);
+    const serialized = JSON.stringify(statusRes.body);
+    expect(serialized).not.toContain(gen1.body.data.manualCode);
+    expect(serialized).not.toContain(dbTok1.manualCodeHash);
+    expect(serialized).not.toContain(dbTok1.tokenHash);
+
+    // Regenerating pickup token invalidates previous manual code
+    const gen2 = await request(app)
+      .post(`/api/v1/bookings/${booking1.id}/handover/pickup-token`)
+      .set('Authorization', `Bearer ${ownerA.token}`);
+    expect(gen2.status).toBe(201);
+    expect(gen2.body.data.manualCode).not.toBe(gen1.body.data.manualCode);
+
+    // Old regenerated manual code fails cleanly
+    const oldTry = await request(app)
+      .post('/api/v1/handovers/pickup/consume')
+      .set('Authorization', `Bearer ${renterA.token}`)
+      .send({ code: gen1.body.data.manualCode, bookingId: booking1.id });
+    expect(oldTry.status).toBe(400);
+
+    // Wrong user (owner / outsider) cannot consume renter pickup code
+    const wrongUserPickup = await request(app)
+      .post('/api/v1/handovers/pickup/consume')
+      .set('Authorization', `Bearer ${outsiderA.token}`)
+      .send({ code: gen2.body.data.manualCode, bookingId: booking1.id });
+    expect(wrongUserPickup.status).toBe(403);
+
+    // Wrong bookingId cannot consume token from booking1
+    const wrongBookingPickup = await request(app)
+      .post('/api/v1/handovers/pickup/consume')
+      .set('Authorization', `Bearer ${renterA.token}`)
+      .send({ code: gen2.body.data.manualCode, bookingId: booking2.id });
+    expect(wrongBookingPickup.status).toBe(404);
+
+    // Case-insensitive + whitespace + no-hyphen normalization succeeds for pickup
+    const normalizedPickupInput = `  ${gen2.body.data.manualCode.replace('-', '').toLowerCase()}  `;
+    const pickupOk = await request(app)
+      .post('/api/v1/handovers/pickup/consume')
+      .set('Authorization', `Bearer ${renterA.token}`)
+      .send({ code: normalizedPickupInput, bookingId: booking1.id });
+    expect(pickupOk.status).toBe(200);
+    expect(pickupOk.body.data.booking.status).toBe('ACTIVE');
+
+    // Generate return token -> renter gets short XXXXX-XXXXX manual return code
+    const retGen = await request(app)
+      .post(`/api/v1/bookings/${booking1.id}/handover/return-token`)
+      .set('Authorization', `Bearer ${renterA.token}`);
+    expect(retGen.status).toBe(201);
+    const returnManualCode = retGen.body.data.manualCode;
+    expect(returnManualCode).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{5}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{5}$/);
+
+    // Renter cannot confirm their own return!
+    const selfReturnRes = await request(app)
+      .post('/api/v1/handovers/return/consume')
+      .set('Authorization', `Bearer ${renterA.token}`)
+      .send({ code: returnManualCode, bookingId: booking1.id });
+    expect(selfReturnRes.status).toBe(403);
+    expect(selfReturnRes.body.code).toBe('NOT_EXPECTED_OWNER');
+
+    // 5 failed manual code attempts permanently lock this manual code (non-rolled-back counter)
+    for (let i = 1; i <= 4; i += 1) {
+      const badTry = await request(app)
+        .post('/api/v1/handovers/return/consume')
+        .set('Authorization', `Bearer ${ownerA.token}`)
+        .send({ code: 'WRONG-CODE1', bookingId: booking1.id });
+      expect(badTry.status).toBe(400);
+      expect(badTry.body.code).toBe('INVALID_MANUAL_CODE');
+    }
+    const fifthFail = await request(app)
+      .post('/api/v1/handovers/return/consume')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({ code: 'WRONG-CODE2', bookingId: booking1.id });
+    expect(fifthFail.status).toBe(429);
+    expect(fifthFail.body.code).toBe('MANUAL_CODE_MAX_ATTEMPTS');
+
+    // Even valid old manual code is rejected once locked
+    const afterLockTry = await request(app)
+      .post('/api/v1/handovers/return/consume')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({ code: returnManualCode, bookingId: booking1.id });
+    expect(afterLockTry.status).toBe(429);
+    expect(afterLockTry.body.code).toBe('MANUAL_CODE_MAX_ATTEMPTS');
+
+    // Regenerate return token -> test expired manual code rejection
+    const retGen2 = await request(app)
+      .post(`/api/v1/bookings/${booking1.id}/handover/return-token`)
+      .set('Authorization', `Bearer ${renterA.token}`);
+    expect(retGen2.status).toBe(201);
+    await HandoverToken.updateOne(
+      { _id: retGen2.body.data.token.id },
+      { $set: { manualCodeExpiresAt: new Date(Date.now() - 10_000) } }
+    );
+    const expiredManualRes = await request(app)
+      .post('/api/v1/handovers/return/consume')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({ code: retGen2.body.data.manualCode, bookingId: booking1.id });
+    expect(expiredManualRes.status).toBe(409);
+    expect(expiredManualRes.body.code).toBe('MANUAL_CODE_EXPIRED');
+
+    // Regenerate fresh return token #3 -> concurrent submission allows strictly ONE completion
+    const retGen3 = await request(app)
+      .post(`/api/v1/bookings/${booking1.id}/handover/return-token`)
+      .set('Authorization', `Bearer ${renterA.token}`);
+    expect(retGen3.status).toBe(201);
+
+    // Concurrent race on return manual code
+    const [raceA, raceB] = await Promise.all([
+      request(app)
+        .post('/api/v1/handovers/return/consume')
+        .set('Authorization', `Bearer ${ownerA.token}`)
+        .send({ code: retGen3.body.data.manualCode.toLowerCase(), bookingId: booking1.id }),
+      request(app)
+        .post('/api/v1/handovers/return/consume')
+        .set('Authorization', `Bearer ${ownerA.token}`)
+        .send({ code: retGen3.body.data.manualCode.toLowerCase(), bookingId: booking1.id }),
+    ]);
+
+    const statuses = [raceA.status, raceB.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+
+    // Reuse after consumption fails cleanly
+    const replayAfterComplete = await request(app)
+      .post('/api/v1/handovers/return/consume')
+      .set('Authorization', `Bearer ${ownerA.token}`)
+      .send({ code: retGen3.body.data.manualCode, bookingId: booking1.id });
+    expect(replayAfterComplete.status).toBe(409);
+
+    // Backward compatibility: legacy token without manualCodeHash still works with QR payload on booking2
+    const legacyPickup = await request(app)
+      .post(`/api/v1/bookings/${booking2.id}/handover/pickup-token`)
+      .set('Authorization', `Bearer ${ownerA.token}`);
+    expect(legacyPickup.status).toBe(201);
+    await HandoverToken.updateOne(
+      { _id: legacyPickup.body.data.token.id },
+      { $set: { manualCodeHash: null, manualCodeExpiresAt: null } }
+    );
+    const legacyManualReject = await request(app)
+      .post('/api/v1/handovers/pickup/consume')
+      .set('Authorization', `Bearer ${renterA.token}`)
+      .send({ code: 'ABCDE-FGHJK', bookingId: booking2.id });
+    expect(legacyManualReject.status).toBe(400);
+    expect(legacyManualReject.body.code).toBe('LEGACY_QR_ONLY_TOKEN');
+
+    const legacyQrSuccess = await request(app)
+      .post('/api/v1/handovers/pickup/consume')
+      .set('Authorization', `Bearer ${renterA.token}`)
+      .send({ code: legacyPickup.body.data.qrPayload, bookingId: booking2.id });
+    expect(legacyQrSuccess.status).toBe(200);
+    expect(legacyQrSuccess.body.data.booking.status).toBe('ACTIVE');
+  });
 });

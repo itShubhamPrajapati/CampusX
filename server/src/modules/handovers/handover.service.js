@@ -3,6 +3,7 @@ import { env } from '../../config/env.js';
 import { Booking, sanitizeBooking } from '../../models/Booking.js';
 import { sanitizeDepositHold } from '../../models/DepositHold.js';
 import { HandoverToken, sanitizeHandoverToken } from '../../models/HandoverToken.js';
+import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { getTodayLocalDateString } from '../../utils/dateHelpers.js';
 import { runInTransaction } from '../../utils/transaction.js';
@@ -12,6 +13,14 @@ import {
   emitNotificationEvent,
 } from '../notifications/notification.service.js';
 import { NOTIFICATION_TYPE } from '../notifications/notificationTypes.js';
+import {
+  MANUAL_CODE_MAX_ATTEMPTS,
+  computeManualCodeHash,
+  generateShortManualCode,
+  isShortManualCodeAttempt,
+  normalizeManualCodeInput,
+  timingSafeEqualHex,
+} from './manualCode.js';
 
 function hashRawToken(rawToken) {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -21,7 +30,7 @@ function generateRawHandoverToken() {
   return crypto.randomBytes(32).toString('base64url');
 }
 
-function parseHandoverCode(inputCode, expectedType) {
+function parseQrOrLegacyHandoverCode(inputCode, expectedType) {
   const trimmed = String(inputCode || '').trim();
   if (!trimmed) {
     throw new ApiError(400, 'Handover code is required.', 'HANDOVER_CODE_REQUIRED');
@@ -46,13 +55,313 @@ function parseHandoverCode(inputCode, expectedType) {
   return trimmed;
 }
 
+async function recordFailedManualAttemptAndThrow(tokenDoc, now) {
+  const maxAttempts = tokenDoc.manualMaxAttempts || MANUAL_CODE_MAX_ATTEMPTS;
+  const updated = await HandoverToken.findOneAndUpdate(
+    {
+      _id: tokenDoc._id,
+      status: 'ACTIVE',
+      manualLockedAt: null,
+      manualAttemptCount: { $lt: maxAttempts },
+    },
+    { $inc: { manualAttemptCount: 1 } },
+    { new: true }
+  );
+
+  const nextCount = updated ? updated.manualAttemptCount : maxAttempts;
+  if (nextCount >= maxAttempts) {
+    await HandoverToken.updateOne(
+      { _id: tokenDoc._id, manualLockedAt: null },
+      { $set: { manualLockedAt: now } }
+    );
+    throw new ApiError(
+      429,
+      'Maximum incorrect manual code attempts reached for this code. Please generate a new handover code.',
+      'MANUAL_CODE_MAX_ATTEMPTS'
+    );
+  }
+
+  const remaining = Math.max(0, maxAttempts - nextCount);
+  throw new ApiError(
+    400,
+    `Invalid manual handover code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before this code locks.`,
+    'INVALID_MANUAL_CODE',
+    { attemptsRemaining: remaining }
+  );
+}
+
+async function resolveShortManualToken({ actorUser, code, bookingId, expectedType, now }) {
+  if (!actorUser.collegeId) {
+    throw new ApiError(403, 'College membership is required for handover verification.', 'COLLEGE_SCOPE_REQUIRED');
+  }
+
+  const { compactCode, isValidFormat } = normalizeManualCodeInput(code);
+
+  if (bookingId) {
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+      throw new ApiError(404, 'Booking not found.', 'BOOKING_NOT_FOUND');
+    }
+    if (!booking.collegeId || String(booking.collegeId) !== String(actorUser.collegeId)) {
+      throw new ApiError(
+        403,
+        'You are not authorized to verify handover codes for bookings outside your college.',
+        'CROSS_COLLEGE_ACCESS'
+      );
+    }
+
+    const expectedUserId =
+      expectedType === 'PICKUP' ? booking.renterId.toString() : booking.ownerId.toString();
+    if (expectedUserId !== actorUser.id) {
+      throw new ApiError(
+        403,
+        expectedType === 'PICKUP'
+          ? 'Only the renter of this booking can confirm pickup.'
+          : 'Only the item owner can confirm item return.',
+        expectedType === 'PICKUP' ? 'NOT_EXPECTED_RENTER' : 'NOT_EXPECTED_OWNER'
+      );
+    }
+
+    const allowedStatuses = expectedType === 'PICKUP' ? ['CONFIRMED'] : ['ACTIVE', 'RETURN_REQUESTED'];
+    if (!allowedStatuses.includes(booking.status)) {
+      throw new ApiError(
+        409,
+        `${expectedType === 'PICKUP' ? 'Pickup' : 'Return'} cannot be confirmed while booking is ${booking.status}.`,
+        'INVALID_BOOKING_STATE'
+      );
+    }
+
+    const tokenDoc = await HandoverToken.findOne({
+      bookingId: booking._id,
+      type: expectedType,
+      collegeId: booking.collegeId,
+    })
+      .select('+manualCodeHash')
+      .sort({ createdAt: -1 });
+
+    if (!tokenDoc) {
+      throw new ApiError(
+        404,
+        `No active ${expectedType.toLowerCase()} handover code exists for this booking.`,
+        'HANDOVER_TOKEN_NOT_FOUND'
+      );
+    }
+    if (tokenDoc.status === 'CONSUMED') {
+      throw new ApiError(
+        409,
+        `This ${expectedType.toLowerCase()} handover code has already been used.`,
+        'HANDOVER_TOKEN_USED'
+      );
+    }
+    if (tokenDoc.status === 'REVOKED') {
+      throw new ApiError(
+        409,
+        `This ${expectedType.toLowerCase()} handover code was invalidated when a newer code or dispute was created.`,
+        'HANDOVER_TOKEN_REVOKED'
+      );
+    }
+    if (!tokenDoc.manualCodeHash || !tokenDoc.manualCodeExpiresAt) {
+      throw new ApiError(
+        400,
+        'This active handover token requires scanning the QR code or generating a fresh code for short manual entry.',
+        'LEGACY_QR_ONLY_TOKEN'
+      );
+    }
+    if (tokenDoc.status === 'EXPIRED' || tokenDoc.manualCodeExpiresAt <= now) {
+      throw new ApiError(
+        409,
+        `This manual ${expectedType.toLowerCase()} code has expired. Please generate a fresh code.`,
+        'MANUAL_CODE_EXPIRED'
+      );
+    }
+    if (
+      tokenDoc.manualLockedAt ||
+      (tokenDoc.manualAttemptCount ?? 0) >= (tokenDoc.manualMaxAttempts || MANUAL_CODE_MAX_ATTEMPTS)
+    ) {
+      throw new ApiError(
+        429,
+        'Maximum incorrect manual code attempts reached for this code. Please generate a new handover code.',
+        'MANUAL_CODE_MAX_ATTEMPTS'
+      );
+    }
+
+    if (!isValidFormat) {
+      await recordFailedManualAttemptAndThrow(tokenDoc, now);
+    }
+
+    const candidateHash = computeManualCodeHash({
+      bookingId: booking._id,
+      type: expectedType,
+      expectedConsumerId: actorUser.id,
+      collegeId: booking.collegeId,
+      compactCode,
+    });
+
+    if (!timingSafeEqualHex(candidateHash, tokenDoc.manualCodeHash)) {
+      await recordFailedManualAttemptAndThrow(tokenDoc, now);
+    }
+
+    return tokenDoc;
+  }
+
+  // Fallback when bookingId is omitted: inspect only ACTIVE manual tokens targeted at this exact user & college.
+  const activeCandidates = await HandoverToken.find({
+    expectedConsumerId: actorUser.id,
+    collegeId: actorUser.collegeId,
+    type: expectedType,
+    status: 'ACTIVE',
+    manualCodeHash: { $ne: null },
+  })
+    .select('+manualCodeHash')
+    .sort({ createdAt: -1 })
+    .limit(10);
+
+  if (isValidFormat) {
+    for (const candidate of activeCandidates) {
+      const candidateHash = computeManualCodeHash({
+        bookingId: candidate.bookingId,
+        type: expectedType,
+        expectedConsumerId: actorUser.id,
+        collegeId: candidate.collegeId,
+        compactCode,
+      });
+      if (timingSafeEqualHex(candidateHash, candidate.manualCodeHash)) {
+        if (
+          candidate.manualLockedAt ||
+          (candidate.manualAttemptCount ?? 0) >=
+            (candidate.manualMaxAttempts || MANUAL_CODE_MAX_ATTEMPTS)
+        ) {
+          throw new ApiError(
+            429,
+            'Maximum incorrect manual code attempts reached for this code. Please generate a new handover code.',
+            'MANUAL_CODE_MAX_ATTEMPTS'
+          );
+        }
+        if (!candidate.manualCodeExpiresAt || candidate.manualCodeExpiresAt <= now) {
+          throw new ApiError(
+            409,
+            `This manual ${expectedType.toLowerCase()} code has expired. Please generate a fresh code.`,
+            'MANUAL_CODE_EXPIRED'
+          );
+        }
+        return candidate;
+      }
+    }
+
+    // Check recent non-active tokens belonging to this user so consumed/revoked/expired replay returns 409.
+    const recentInactive = await HandoverToken.find({
+      expectedConsumerId: actorUser.id,
+      collegeId: actorUser.collegeId,
+      type: expectedType,
+      status: { $in: ['CONSUMED', 'REVOKED', 'EXPIRED'] },
+      manualCodeHash: { $ne: null },
+    })
+      .select('+manualCodeHash')
+      .sort({ createdAt: -1 })
+      .limit(20);
+
+    for (const prev of recentInactive) {
+      const prevHash = computeManualCodeHash({
+        bookingId: prev.bookingId,
+        type: expectedType,
+        expectedConsumerId: actorUser.id,
+        collegeId: prev.collegeId,
+        compactCode,
+      });
+      if (timingSafeEqualHex(prevHash, prev.manualCodeHash)) {
+        if (prev.status === 'CONSUMED') {
+          throw new ApiError(
+            409,
+            `This ${expectedType.toLowerCase()} handover code has already been used.`,
+            'HANDOVER_TOKEN_USED'
+          );
+        }
+        if (prev.status === 'REVOKED') {
+          throw new ApiError(
+            409,
+            `This ${expectedType.toLowerCase()} handover code was revoked and is no longer valid.`,
+            'HANDOVER_TOKEN_REVOKED'
+          );
+        }
+        throw new ApiError(
+          409,
+          `This manual ${expectedType.toLowerCase()} code has expired. Please generate a fresh code.`,
+          'MANUAL_CODE_EXPIRED'
+        );
+      }
+    }
+
+    // Reject self-confirmation cleanly (403) when the issuer attempts to consume their own active manual code.
+    const selfIssuedActive = await HandoverToken.find({
+      issuedById: actorUser.id,
+      collegeId: actorUser.collegeId,
+      type: expectedType,
+      status: 'ACTIVE',
+      manualCodeHash: { $ne: null },
+    })
+      .select('+manualCodeHash')
+      .sort({ createdAt: -1 })
+      .limit(10);
+
+    for (const ownToken of selfIssuedActive) {
+      const ownHash = computeManualCodeHash({
+        bookingId: ownToken.bookingId,
+        type: expectedType,
+        expectedConsumerId: ownToken.expectedConsumerId,
+        collegeId: ownToken.collegeId,
+        compactCode,
+      });
+      if (timingSafeEqualHex(ownHash, ownToken.manualCodeHash)) {
+        throw new ApiError(
+          403,
+          expectedType === 'PICKUP'
+            ? 'Only the renter of this booking can confirm pickup using this handover code.'
+            : 'Only the item owner can confirm item return using this handover code.',
+          expectedType === 'PICKUP' ? 'NOT_EXPECTED_RENTER' : 'NOT_EXPECTED_OWNER'
+        );
+      }
+    }
+  }
+
+  if (activeCandidates.length === 1) {
+    const single = activeCandidates[0];
+    if (
+      single.manualLockedAt ||
+      (single.manualAttemptCount ?? 0) >= (single.manualMaxAttempts || MANUAL_CODE_MAX_ATTEMPTS)
+    ) {
+      throw new ApiError(
+        429,
+        'Maximum incorrect manual code attempts reached for this code. Please generate a new handover code.',
+        'MANUAL_CODE_MAX_ATTEMPTS'
+      );
+    }
+    if (single.manualCodeExpiresAt && single.manualCodeExpiresAt <= now) {
+      throw new ApiError(
+        409,
+        `This manual ${expectedType.toLowerCase()} code has expired. Please generate a fresh code.`,
+        'MANUAL_CODE_EXPIRED'
+      );
+    }
+    await recordFailedManualAttemptAndThrow(single, now);
+  }
+
+  throw new ApiError(
+    400,
+    `Invalid, expired, or unrecognized manual ${expectedType.toLowerCase()} code.`,
+    'INVALID_MANUAL_CODE'
+  );
+}
+
 export async function generatePickupToken({ ownerUser, bookingId }) {
   const now = new Date();
-  const ttlMs = env.QR_HANDOVER_TTL_MINUTES * 60 * 1000;
-  const expiresAt = new Date(now.getTime() + ttlMs);
+  const qrTtlMs = env.QR_HANDOVER_TTL_MINUTES * 60 * 1000;
+  const manualTtlMs = env.MANUAL_HANDOVER_TTL_MINUTES * 60 * 1000;
+  const expiresAt = new Date(now.getTime() + qrTtlMs);
+  const manualCodeExpiresAt = new Date(now.getTime() + manualTtlMs);
   const rawToken = generateRawHandoverToken();
   const tokenHash = hashRawToken(rawToken);
   const tokenHint = rawToken.slice(-6);
+  const manual = generateShortManualCode();
 
   const txResult = await runInTransaction(async (session) => {
     const booking = await Booking.findById(bookingId).session(session);
@@ -66,6 +375,10 @@ export async function generatePickupToken({ ownerUser, bookingId }) {
         'Only the listing owner can generate a pickup QR code.',
         'NOT_BOOKING_OWNER'
       );
+    }
+
+    if (!booking.collegeId || String(booking.collegeId) !== String(ownerUser.collegeId || '')) {
+      throw new ApiError(403, 'Booking belongs to a different campus.', 'CROSS_COLLEGE_ACCESS');
     }
 
     if (booking.status !== 'CONFIRMED') {
@@ -92,6 +405,14 @@ export async function generatePickupToken({ ownerUser, bookingId }) {
       );
     }
 
+    const manualCodeHash = computeManualCodeHash({
+      bookingId: booking._id,
+      type: 'PICKUP',
+      expectedConsumerId: booking.renterId,
+      collegeId: booking.collegeId,
+      compactCode: manual.compactCode,
+    });
+
     await HandoverToken.updateMany(
       { bookingId: booking._id, type: 'PICKUP', status: 'ACTIVE' },
       {
@@ -112,6 +433,10 @@ export async function generatePickupToken({ ownerUser, bookingId }) {
           type: 'PICKUP',
           tokenHash,
           tokenHint,
+          manualCodeHash,
+          manualCodeExpiresAt,
+          manualAttemptCount: 0,
+          manualMaxAttempts: MANUAL_CODE_MAX_ATTEMPTS,
           issuedById: ownerUser.id,
           expectedConsumerId: booking.renterId,
           status: 'ACTIVE',
@@ -124,21 +449,49 @@ export async function generatePickupToken({ ownerUser, bookingId }) {
     return { tokenDoc: createdToken, booking };
   });
 
+  emitBookingDomainEvents({
+    booking: txResult.booking,
+    action: 'PICKUP_QR_GENERATED',
+    handover: {
+      type: 'PICKUP',
+      status: 'ACTIVE',
+      expiresAt: txResult.tokenDoc.expiresAt,
+      manualCodeExpiresAt: txResult.tokenDoc.manualCodeExpiresAt,
+    },
+  });
+
   return {
     qrPayload: `CAMPUSX:PICKUP:${rawToken}`,
-    manualCode: rawToken,
+    manualCode: manual.displayCode,
     token: sanitizeHandoverToken(txResult.tokenDoc),
     booking: sanitizeBooking(txResult.booking),
   };
 }
 
-export async function consumePickupToken({ renterUser, code }) {
-  const rawToken = parseHandoverCode(code, 'PICKUP');
-  const tokenHash = hashRawToken(rawToken);
+export async function consumePickupToken({ renterUser, code, bookingId = undefined }) {
   const now = new Date();
+  const isManual = isShortManualCodeAttempt(code);
+  let matchedManualToken = null;
+  let tokenHash = null;
+
+  if (isManual) {
+    matchedManualToken = await resolveShortManualToken({
+      actorUser: renterUser,
+      code,
+      bookingId,
+      expectedType: 'PICKUP',
+      now,
+    });
+  } else {
+    const rawToken = parseQrOrLegacyHandoverCode(code, 'PICKUP');
+    tokenHash = hashRawToken(rawToken);
+  }
 
   const txResult = await runInTransaction(async (session) => {
-    const tokenDoc = await HandoverToken.findOne({ tokenHash }).session(session);
+    const tokenDoc = isManual
+      ? await HandoverToken.findById(matchedManualToken._id).session(session)
+      : await HandoverToken.findOne({ tokenHash }).session(session);
+
     if (!tokenDoc) {
       throw new ApiError(404, 'Invalid or unrecognized pickup handover code.', 'HANDOVER_TOKEN_NOT_FOUND');
     }
@@ -151,25 +504,56 @@ export async function consumePickupToken({ renterUser, code }) {
       );
     }
 
+    if (bookingId && tokenDoc.bookingId.toString() !== String(bookingId)) {
+      throw new ApiError(
+        400,
+        'This handover code does not belong to the selected booking.',
+        'HANDOVER_BOOKING_MISMATCH'
+      );
+    }
+
+    if (!tokenDoc.collegeId || String(tokenDoc.collegeId) !== String(renterUser.collegeId || '')) {
+      throw new ApiError(
+        403,
+        'You are not authorized to confirm handovers for bookings outside your college.',
+        'CROSS_COLLEGE_ACCESS'
+      );
+    }
+
     if (tokenDoc.expectedConsumerId.toString() !== renterUser.id) {
       throw new ApiError(
         403,
-        'Only the renter of this booking can confirm pickup using this QR code.',
+        'Only the renter of this booking can confirm pickup using this handover code.',
         'NOT_EXPECTED_RENTER'
       );
     }
 
     if (tokenDoc.status === 'CONSUMED') {
-      throw new ApiError(409, 'This pickup QR code has already been used.', 'HANDOVER_TOKEN_USED');
+      throw new ApiError(409, 'This pickup handover code has already been used.', 'HANDOVER_TOKEN_USED');
     }
     if (tokenDoc.status === 'REVOKED') {
       throw new ApiError(
         409,
-        'This pickup QR code was revoked because a newer code was generated.',
+        'This pickup handover code was revoked because a newer code was generated.',
         'HANDOVER_TOKEN_REVOKED'
       );
     }
-    if (tokenDoc.status === 'EXPIRED' || tokenDoc.expiresAt <= now) {
+
+    if (isManual) {
+      if (
+        tokenDoc.manualLockedAt ||
+        (tokenDoc.manualAttemptCount ?? 0) >= (tokenDoc.manualMaxAttempts || MANUAL_CODE_MAX_ATTEMPTS)
+      ) {
+        throw new ApiError(
+          429,
+          'Maximum incorrect manual code attempts reached for this code.',
+          'MANUAL_CODE_MAX_ATTEMPTS'
+        );
+      }
+      if (!tokenDoc.manualCodeExpiresAt || tokenDoc.manualCodeExpiresAt <= now) {
+        return { expired: true, manualExpired: true };
+      }
+    } else if (tokenDoc.status === 'EXPIRED' || tokenDoc.expiresAt <= now) {
       if (tokenDoc.status === 'ACTIVE') {
         await HandoverToken.updateOne(
           { _id: tokenDoc._id, status: 'ACTIVE' },
@@ -193,12 +577,22 @@ export async function consumePickupToken({ renterUser, code }) {
       );
     }
 
+    const consumeFilter = isManual
+      ? {
+          _id: tokenDoc._id,
+          status: 'ACTIVE',
+          manualLockedAt: null,
+          manualAttemptCount: { $lt: tokenDoc.manualMaxAttempts || MANUAL_CODE_MAX_ATTEMPTS },
+          manualCodeExpiresAt: { $gt: now },
+        }
+      : {
+          _id: tokenDoc._id,
+          status: 'ACTIVE',
+          expiresAt: { $gt: now },
+        };
+
     const consumedToken = await HandoverToken.findOneAndUpdate(
-      {
-        _id: tokenDoc._id,
-        status: 'ACTIVE',
-        expiresAt: { $gt: now },
-      },
+      consumeFilter,
       {
         $set: {
           status: 'CONSUMED',
@@ -229,7 +623,9 @@ export async function consumePickupToken({ renterUser, code }) {
             fromStatus: 'CONFIRMED',
             toStatus: 'ACTIVE',
             actorId: renterUser.id,
-            reason: 'Renter scanned pickup QR code and confirmed item handover',
+            reason: isManual
+              ? 'Renter entered manual pickup verification code and confirmed item handover'
+              : 'Renter scanned pickup QR code and confirmed item handover',
             changedAt: now,
           },
         },
@@ -251,7 +647,7 @@ export async function consumePickupToken({ renterUser, code }) {
       actorId: renterUser.id,
       type: NOTIFICATION_TYPE.RENTAL_HANDOVER_COMPLETED,
       title: 'Rental pickup confirmed',
-      message: `Pickup handover confirmed via QR code. The rental is now ACTIVE (${updatedBooking.startDate} to ${updatedBooking.endDate}).`,
+      message: `Pickup handover confirmed via ${isManual ? 'manual verification code' : 'QR code'}. The rental is now ACTIVE (${updatedBooking.startDate} to ${updatedBooking.endDate}).`,
       entityType: 'BOOKING',
       entityId: updatedBooking._id,
       idempotencyKey: `rental_pickup_confirmed:${updatedBooking._id.toString()}`,
@@ -268,14 +664,26 @@ export async function consumePickupToken({ renterUser, code }) {
   if (txResult?.expired) {
     throw new ApiError(
       409,
-      'This pickup QR code has expired. Please ask the owner to generate a fresh code.',
-      'HANDOVER_TOKEN_EXPIRED'
+      txResult.manualExpired
+        ? 'This manual pickup code has expired. Please ask the owner to generate a fresh code.'
+        : 'This pickup QR code has expired. Please ask the owner to generate a fresh code.',
+      txResult.manualExpired ? 'MANUAL_CODE_EXPIRED' : 'HANDOVER_TOKEN_EXPIRED'
     );
   }
 
   for (const notif of txResult.notifications || []) {
     emitNotificationEvent(notif);
   }
+
+  emitBookingDomainEvents({
+    booking: txResult.booking,
+    action: 'PICKUP_CONFIRMED',
+    handover: {
+      type: 'PICKUP',
+      status: 'CONSUMED',
+      method: isManual ? 'MANUAL_CODE' : 'QR',
+    },
+  });
 
   return {
     token: sanitizeHandoverToken(txResult.tokenDoc),
@@ -285,11 +693,14 @@ export async function consumePickupToken({ renterUser, code }) {
 
 export async function generateReturnToken({ renterUser, bookingId }) {
   const now = new Date();
-  const ttlMs = env.QR_HANDOVER_TTL_MINUTES * 60 * 1000;
-  const expiresAt = new Date(now.getTime() + ttlMs);
+  const qrTtlMs = env.QR_HANDOVER_TTL_MINUTES * 60 * 1000;
+  const manualTtlMs = env.MANUAL_HANDOVER_TTL_MINUTES * 60 * 1000;
+  const expiresAt = new Date(now.getTime() + qrTtlMs);
+  const manualCodeExpiresAt = new Date(now.getTime() + manualTtlMs);
   const rawToken = generateRawHandoverToken();
   const tokenHash = hashRawToken(rawToken);
   const tokenHint = rawToken.slice(-6);
+  const manual = generateShortManualCode();
 
   const txResult = await runInTransaction(async (session) => {
     const booking = await Booking.findById(bookingId).session(session);
@@ -305,6 +716,10 @@ export async function generateReturnToken({ renterUser, bookingId }) {
       );
     }
 
+    if (!booking.collegeId || String(booking.collegeId) !== String(renterUser.collegeId || '')) {
+      throw new ApiError(403, 'Booking belongs to a different campus.', 'CROSS_COLLEGE_ACCESS');
+    }
+
     if (!['ACTIVE', 'RETURN_REQUESTED'].includes(booking.status)) {
       throw new ApiError(
         409,
@@ -312,6 +727,14 @@ export async function generateReturnToken({ renterUser, bookingId }) {
         'INVALID_BOOKING_STATE'
       );
     }
+
+    const manualCodeHash = computeManualCodeHash({
+      bookingId: booking._id,
+      type: 'RETURN',
+      expectedConsumerId: booking.ownerId,
+      collegeId: booking.collegeId,
+      compactCode: manual.compactCode,
+    });
 
     await HandoverToken.updateMany(
       { bookingId: booking._id, type: 'RETURN', status: 'ACTIVE' },
@@ -325,8 +748,9 @@ export async function generateReturnToken({ renterUser, bookingId }) {
       { session }
     );
 
+    const transitionedFromActive = booking.status === 'ACTIVE';
     let updatedBooking = booking;
-    if (booking.status === 'ACTIVE') {
+    if (transitionedFromActive) {
       updatedBooking = await Booking.findOneAndUpdate(
         { _id: booking._id, status: 'ACTIVE' },
         {
@@ -339,7 +763,7 @@ export async function generateReturnToken({ renterUser, bookingId }) {
               fromStatus: 'ACTIVE',
               toStatus: 'RETURN_REQUESTED',
               actorId: renterUser.id,
-              reason: 'Renter generated return QR code for owner inspection',
+              reason: 'Renter generated return handover code for owner inspection',
               changedAt: now,
             },
           },
@@ -364,6 +788,10 @@ export async function generateReturnToken({ renterUser, bookingId }) {
           type: 'RETURN',
           tokenHash,
           tokenHint,
+          manualCodeHash,
+          manualCodeExpiresAt,
+          manualAttemptCount: 0,
+          manualMaxAttempts: MANUAL_CODE_MAX_ATTEMPTS,
           issuedById: renterUser.id,
           expectedConsumerId: updatedBooking.ownerId,
           status: 'ACTIVE',
@@ -373,25 +801,25 @@ export async function generateReturnToken({ renterUser, bookingId }) {
       { session }
     );
 
-    const returnNotif =
-      booking.status === 'ACTIVE'
-        ? await createNotification({
-            recipientId: updatedBooking.ownerId,
-            collegeId: updatedBooking.collegeId,
-            actorId: renterUser.id,
-            type: NOTIFICATION_TYPE.RENTAL_RETURN_REQUESTED,
-            title: 'Rental return requested',
-            message: 'The renter generated a return QR code and is ready to return the item.',
-            entityType: 'BOOKING',
-            entityId: updatedBooking._id,
-            idempotencyKey: `rental_return_requested:${updatedBooking._id.toString()}`,
-            session,
-          })
-        : null;
+    const returnNotif = transitionedFromActive
+      ? await createNotification({
+          recipientId: updatedBooking.ownerId,
+          collegeId: updatedBooking.collegeId,
+          actorId: renterUser.id,
+          type: NOTIFICATION_TYPE.RENTAL_RETURN_REQUESTED,
+          title: 'Rental return requested',
+          message: 'The renter generated a return handover code and is ready to return the item.',
+          entityType: 'BOOKING',
+          entityId: updatedBooking._id,
+          idempotencyKey: `rental_return_requested:${updatedBooking._id.toString()}`,
+          session,
+        })
+      : null;
 
     return {
       tokenDoc: createdToken,
       booking: updatedBooking,
+      transitionedFromActive,
       notifications: returnNotif?.created ? [returnNotif.notification] : [],
     };
   });
@@ -400,21 +828,49 @@ export async function generateReturnToken({ renterUser, bookingId }) {
     emitNotificationEvent(notif);
   }
 
+  emitBookingDomainEvents({
+    booking: txResult.booking,
+    action: txResult.transitionedFromActive ? 'RETURN_REQUESTED' : 'RETURN_QR_GENERATED',
+    handover: {
+      type: 'RETURN',
+      status: 'ACTIVE',
+      expiresAt: txResult.tokenDoc.expiresAt,
+      manualCodeExpiresAt: txResult.tokenDoc.manualCodeExpiresAt,
+    },
+  });
+
   return {
     qrPayload: `CAMPUSX:RETURN:${rawToken}`,
-    manualCode: rawToken,
+    manualCode: manual.displayCode,
     token: sanitizeHandoverToken(txResult.tokenDoc),
     booking: sanitizeBooking(txResult.booking),
   };
 }
 
-export async function consumeReturnToken({ ownerUser, code }) {
-  const rawToken = parseHandoverCode(code, 'RETURN');
-  const tokenHash = hashRawToken(rawToken);
+export async function consumeReturnToken({ ownerUser, code, bookingId = undefined }) {
   const now = new Date();
+  const isManual = isShortManualCodeAttempt(code);
+  let matchedManualToken = null;
+  let tokenHash = null;
+
+  if (isManual) {
+    matchedManualToken = await resolveShortManualToken({
+      actorUser: ownerUser,
+      code,
+      bookingId,
+      expectedType: 'RETURN',
+      now,
+    });
+  } else {
+    const rawToken = parseQrOrLegacyHandoverCode(code, 'RETURN');
+    tokenHash = hashRawToken(rawToken);
+  }
 
   const txResult = await runInTransaction(async (session) => {
-    const tokenDoc = await HandoverToken.findOne({ tokenHash }).session(session);
+    const tokenDoc = isManual
+      ? await HandoverToken.findById(matchedManualToken._id).session(session)
+      : await HandoverToken.findOne({ tokenHash }).session(session);
+
     if (!tokenDoc) {
       throw new ApiError(404, 'Invalid or unrecognized return handover code.', 'HANDOVER_TOKEN_NOT_FOUND');
     }
@@ -427,25 +883,56 @@ export async function consumeReturnToken({ ownerUser, code }) {
       );
     }
 
+    if (bookingId && tokenDoc.bookingId.toString() !== String(bookingId)) {
+      throw new ApiError(
+        400,
+        'This handover code does not belong to the selected booking.',
+        'HANDOVER_BOOKING_MISMATCH'
+      );
+    }
+
+    if (!tokenDoc.collegeId || String(tokenDoc.collegeId) !== String(ownerUser.collegeId || '')) {
+      throw new ApiError(
+        403,
+        'You are not authorized to confirm handovers for bookings outside your college.',
+        'CROSS_COLLEGE_ACCESS'
+      );
+    }
+
     if (tokenDoc.expectedConsumerId.toString() !== ownerUser.id) {
       throw new ApiError(
         403,
-        'Only the item owner can confirm item return using this QR code.',
+        'Only the item owner can confirm item return using this handover code.',
         'NOT_EXPECTED_OWNER'
       );
     }
 
     if (tokenDoc.status === 'CONSUMED') {
-      throw new ApiError(409, 'This return QR code has already been used.', 'HANDOVER_TOKEN_USED');
+      throw new ApiError(409, 'This return handover code has already been used.', 'HANDOVER_TOKEN_USED');
     }
     if (tokenDoc.status === 'REVOKED') {
       throw new ApiError(
         409,
-        'This return QR code was revoked and is no longer valid.',
+        'This return handover code was revoked and is no longer valid.',
         'HANDOVER_TOKEN_REVOKED'
       );
     }
-    if (tokenDoc.status === 'EXPIRED' || tokenDoc.expiresAt <= now) {
+
+    if (isManual) {
+      if (
+        tokenDoc.manualLockedAt ||
+        (tokenDoc.manualAttemptCount ?? 0) >= (tokenDoc.manualMaxAttempts || MANUAL_CODE_MAX_ATTEMPTS)
+      ) {
+        throw new ApiError(
+          429,
+          'Maximum incorrect manual code attempts reached for this code.',
+          'MANUAL_CODE_MAX_ATTEMPTS'
+        );
+      }
+      if (!tokenDoc.manualCodeExpiresAt || tokenDoc.manualCodeExpiresAt <= now) {
+        return { expired: true, manualExpired: true };
+      }
+    } else if (tokenDoc.status === 'EXPIRED' || tokenDoc.expiresAt <= now) {
       if (tokenDoc.status === 'ACTIVE') {
         await HandoverToken.updateOne(
           { _id: tokenDoc._id, status: 'ACTIVE' },
@@ -469,12 +956,22 @@ export async function consumeReturnToken({ ownerUser, code }) {
       );
     }
 
+    const consumeFilter = isManual
+      ? {
+          _id: tokenDoc._id,
+          status: 'ACTIVE',
+          manualLockedAt: null,
+          manualAttemptCount: { $lt: tokenDoc.manualMaxAttempts || MANUAL_CODE_MAX_ATTEMPTS },
+          manualCodeExpiresAt: { $gt: now },
+        }
+      : {
+          _id: tokenDoc._id,
+          status: 'ACTIVE',
+          expiresAt: { $gt: now },
+        };
+
     const consumedToken = await HandoverToken.findOneAndUpdate(
-      {
-        _id: tokenDoc._id,
-        status: 'ACTIVE',
-        expiresAt: { $gt: now },
-      },
+      consumeFilter,
       {
         $set: {
           status: 'CONSUMED',
@@ -505,7 +1002,9 @@ export async function consumeReturnToken({ ownerUser, code }) {
             fromStatus: booking.status,
             toStatus: 'COMPLETED',
             actorId: ownerUser.id,
-            reason: 'Owner scanned return QR code and confirmed satisfactory item return',
+            reason: isManual
+              ? 'Owner entered manual return verification code and confirmed satisfactory item return'
+              : 'Owner scanned return QR code and confirmed satisfactory item return',
             changedAt: now,
           },
         },
@@ -569,14 +1068,27 @@ export async function consumeReturnToken({ ownerUser, code }) {
   if (txResult?.expired) {
     throw new ApiError(
       409,
-      'This return QR code has expired. Please ask the renter to generate a fresh code.',
-      'HANDOVER_TOKEN_EXPIRED'
+      txResult.manualExpired
+        ? 'This manual return code has expired. Please ask the renter to generate a fresh code.'
+        : 'This return QR code has expired. Please ask the renter to generate a fresh code.',
+      txResult.manualExpired ? 'MANUAL_CODE_EXPIRED' : 'HANDOVER_TOKEN_EXPIRED'
     );
   }
 
   for (const notif of txResult.notifications || []) {
     emitNotificationEvent(notif);
   }
+
+  emitBookingDomainEvents({
+    booking: txResult.booking,
+    action: 'RETURN_CONFIRMED',
+    handover: {
+      type: 'RETURN',
+      status: 'CONSUMED',
+      method: isManual ? 'MANUAL_CODE' : 'QR',
+    },
+    depositHold: txResult.depositHold,
+  });
 
   return {
     token: sanitizeHandoverToken(txResult.tokenDoc),

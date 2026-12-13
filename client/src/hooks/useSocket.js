@@ -5,6 +5,7 @@ export function useSocket() {
   const ctx = useContext(SocketContext);
   if (!ctx) {
     return {
+      hasProvider: false,
       socket: null,
       isConnected: false,
       connectionState: 'disconnected',

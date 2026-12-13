@@ -7,6 +7,7 @@ import { ServiceOrder, sanitizeServiceOrder } from '../../models/ServiceOrder.js
 import { ApiError } from '../../utils/ApiError.js';
 import { runInTransaction } from '../../utils/transaction.js';
 import { emitNotificationEvent } from '../notifications/notification.service.js';
+import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
 import {
   confirmBookingPaymentInTx,
   confirmServiceOrderPaymentInTx,
@@ -796,6 +797,15 @@ export async function mockCompletePayment({
 
   for (const notif of txResult.notifications || []) {
     emitNotificationEvent(notif);
+  }
+
+  if (txResult.booking && txResult.payment?.status === 'SUCCEEDED') {
+    emitBookingDomainEvents({
+      booking: txResult.booking,
+      action: 'BOOKING_CONFIRMED',
+      depositHold: txResult.depositHold,
+      payment: txResult.payment,
+    });
   }
 
   return {

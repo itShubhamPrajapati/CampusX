@@ -33,6 +33,30 @@ const handoverTokenSchema = new Schema(
       trim: true,
       default: '',
     },
+    manualCodeHash: {
+      type: String,
+      trim: true,
+      default: null,
+      select: false,
+    },
+    manualCodeExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    manualAttemptCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    manualMaxAttempts: {
+      type: Number,
+      default: 5,
+      min: 1,
+    },
+    manualLockedAt: {
+      type: Date,
+      default: null,
+    },
     issuedById: {
       type: Schema.Types.ObjectId,
       ref: 'User',
@@ -79,12 +103,15 @@ const handoverTokenSchema = new Schema(
 );
 
 handoverTokenSchema.index({ tokenHash: 1 }, { unique: true });
-handoverTokenSchema.index({ bookingId: 1, type: 1, status: 1 });
+handoverTokenSchema.index({ bookingId: 1, type: 1, status: 1, createdAt: -1 });
+handoverTokenSchema.index({ expectedConsumerId: 1, type: 1, status: 1, createdAt: -1 });
 handoverTokenSchema.index({ expiresAt: 1 });
 
 export function sanitizeHandoverToken(doc) {
   if (!doc) return null;
   const obj = typeof doc.toObject === 'function' ? doc.toObject() : doc;
+  const maxAttempts = obj.manualMaxAttempts ?? 5;
+  const attemptCount = obj.manualAttemptCount ?? 0;
   return {
     id: obj._id.toString(),
     bookingId: obj.bookingId?.toString(),
@@ -95,6 +122,12 @@ export function sanitizeHandoverToken(doc) {
     consumedById: obj.consumedById ? obj.consumedById.toString() : null,
     status: obj.status,
     expiresAt: obj.expiresAt,
+    manualCodeExpiresAt: obj.manualCodeExpiresAt ?? null,
+    manualAttemptCount: attemptCount,
+    manualMaxAttempts: maxAttempts,
+    manualAttemptsRemaining: Math.max(0, maxAttempts - attemptCount),
+    manualLockedAt: obj.manualLockedAt ?? null,
+    hasManualCode: Boolean(obj.manualCodeExpiresAt),
     consumedAt: obj.consumedAt ?? null,
     revokedAt: obj.revokedAt ?? null,
     createdAt: obj.createdAt,

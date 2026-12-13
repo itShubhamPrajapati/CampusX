@@ -17,6 +17,7 @@ import { runInTransaction } from '../../utils/transaction.js';
 import { recordAuditLog } from '../admin/adminAudit.service.js';
 import { createNotification, emitNotificationEvent } from '../notifications/notification.service.js';
 import { NOTIFICATION_TYPE } from '../notifications/notificationTypes.js';
+import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
 import {
   confirmBookingPaymentInTx,
   confirmServiceOrderPaymentInTx,
@@ -357,6 +358,15 @@ async function applyGatewayPaymentState({
 
   for (const notif of txResult.notifications || []) {
     emitNotificationEvent(notif);
+  }
+
+  if (txResult.captured && txResult.booking) {
+    emitBookingDomainEvents({
+      booking: txResult.booking,
+      action: 'BOOKING_CONFIRMED',
+      depositHold: txResult.depositHold,
+      payment: txResult.payment,
+    });
   }
 
   return txResult;
@@ -1701,6 +1711,20 @@ export async function initiateRazorpayRefund({
 
   for (const notif of finalized.notifications || []) {
     emitNotificationEvent(notif);
+  }
+
+  if (finalized.payment?.targetType === 'BOOKING' && finalized.payment?.bookingId) {
+    emitBookingDomainEvents({
+      booking: {
+        _id: finalized.payment.bookingId,
+        ownerId: finalized.payment.ownerId,
+        renterId: finalized.payment.renterId,
+        collegeId: finalized.payment.collegeId,
+        status: finalized.payment.status,
+      },
+      action: 'REFUND_UPDATED',
+      payment: finalized.payment,
+    });
   }
 
   return {

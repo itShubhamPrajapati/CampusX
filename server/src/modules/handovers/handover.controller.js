@@ -18,6 +18,7 @@ export async function consumePickupToken(req, res) {
   const result = await handoverService.consumePickupToken({
     renterUser: req.user,
     code: req.body.code,
+    bookingId: req.body.bookingId,
   });
 
   return sendSuccess(res, {
@@ -43,6 +44,7 @@ export async function consumeReturnToken(req, res) {
   const result = await handoverService.consumeReturnToken({
     ownerUser: req.user,
     code: req.body.code,
+    bookingId: req.body.bookingId,
   });
 
   return sendSuccess(res, {

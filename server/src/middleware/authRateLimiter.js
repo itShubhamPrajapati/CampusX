@@ -1,12 +1,13 @@
 import rateLimit from 'express-rate-limit';
 import { env } from '../config/env.js';
 
-export function createAuthLimiter({ windowMs, limit, message, skip }) {
+export function createAuthLimiter({ windowMs, limit, message, skip, keyGenerator }) {
   return rateLimit({
     windowMs,
     limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    ...(keyGenerator ? { keyGenerator } : {}),
     skip: skip || (() => env.NODE_ENV === 'test'),
     handler: (req, res) => {
       const resetSeconds = req.rateLimit?.resetTime
@@ -83,4 +84,16 @@ export const exportRateLimiter = createAuthLimiter({
   windowMs: 15 * 60 * 1000,
   limit: env.NODE_ENV === 'production' ? 20 : 100,
   message: 'Export rate limit exceeded. Please wait before generating another CSV export.',
+});
+
+export const handoverVerifyLimiter = createAuthLimiter({
+  windowMs: 5 * 60 * 1000,
+  limit: env.NODE_ENV === 'production' ? 15 : 40,
+  message:
+    'Too many handover verification attempts. Please wait 5 minutes or regenerate the handover code.',
+  keyGenerator: (req) => {
+    const userId = req.user?.id || 'anon';
+    const bookingId = req.body?.bookingId || 'global';
+    return `handover:${userId}:${bookingId}:${req.path}`;
+  },
 });

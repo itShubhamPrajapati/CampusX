@@ -1,6 +1,7 @@
 import { Booking } from '../../models/Booking.js';
 import { HandoverToken } from '../../models/HandoverToken.js';
 import { Payment } from '../../models/Payment.js';
+import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
 
 const EXPIRABLE_STATUSES = ['REQUESTED', 'ACCEPTED', 'PAYMENT_PENDING'];
 
@@ -19,7 +20,7 @@ export async function expireStaleBookings({ now = new Date(), batchSize = 100 } 
     status: { $in: EXPIRABLE_STATUSES },
     holdExpiresAt: { $lte: now },
   })
-    .select('_id status')
+    .select('_id status ownerId renterId itemId collegeId')
     .sort({ holdExpiresAt: 1 })
     .limit(batchSize)
     .lean();
@@ -61,6 +62,10 @@ export async function expireStaleBookings({ now = new Date(), batchSize = 100 } 
             }
           );
         }
+        emitBookingDomainEvents({
+          booking: { ...candidate, status: 'EXPIRED' },
+          action: 'BOOKING_EXPIRED',
+        });
       }
     } catch (err) {
       console.error(`[JOB] Booking expiry candidate failed (${candidate._id}):`, err?.message);
