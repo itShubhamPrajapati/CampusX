@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 440" width="1100" height="440" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">CampusX Modular Monolith System Architecture</title>
+  <desc id="arch-desc">Architecture overview showing React Vite client, Express.js modular API server, Socket.io real-time layer, MongoDB Atlas, Cloudinary, S3/R2 private storage, and Razorpay Test Mode gateway.</desc>
+
+  <rect width="1100" height="440" rx="16" fill="#080808" stroke="#2A2A2A" stroke-width="1.5" />
+
+  <!-- Header -->
+  <text x="36" y="40" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18" font-weight="700">SYSTEM ARCHITECTURE — MODULAR MONOLITH</text>
+  <text x="36" y="61" fill="#8C8C8C" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Strict college-level tenant isolation • Express REST + Socket.io • ACID MongoDB transactions</text>
+
+  <!-- Column 1: Client -->
+  <g transform="translate(36, 90)">
+    <rect width="230" height="314" rx="12" fill="#121212" stroke="#303030" />
+    <text x="20" y="30" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="0.8">CLIENT (SPA)</text>
+    <text x="20" y="48" fill="#8C8C8C" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">React 18.3 • Vite 6.4 • Tailwind 3.4</text>
+
+    <rect x="18" y="68" width="194" height="46" rx="8" fill="#1B1B1B" stroke="#2D2D2D" />
+    <text x="30" y="88" fill="#F5F5F5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600">Public &amp; Auth Shell</text>
+    <text x="30" y="104" fill="#8E8E8E" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">Landing, Domain OTP, ID Verification</text>
+
+    <rect x="18" y="126" width="194" height="46" rx="8" fill="#1B1B1B" stroke="#2D2D2D" />
+    <text x="30" y="146" fill="#F5F5F5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600">Student Workspace</text>
+    <text x="30" y="162" fill="#8E8E8E" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">Rentals, Bookings, QR Scan, Skills</text>
+
+    <rect x="18" y="184" width="194" height="46" rx="8" fill="#1B1B1B" stroke="#2D2D2D" />
+    <text x="30" y="204" fill="#F5F5F5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600">Admin Console</text>
+    <text x="30" y="220" fill="#8E8E8E" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">Recharts Analytics, Disputes, TOTP</text>
+
+    <rect x="18" y="242" width="194" height="52" rx="8" fill="#FFFFFF" />
+    <text x="30" y="264" fill="#000000" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700">Axios + TanStack Query 5</text>
+    <text x="30" y="281" fill="#404040" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">HttpOnly Refresh • Socket.io Client</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="266" y1="210" x2="322" y2="210" stroke="#707070" stroke-width="1.5" />
+  <polygon points="322,210 314,205 314,215" fill="#707070" />
+  <text x="294" y="198" text-anchor="middle" fill="#A0A0A0" font-family="ui-monospace, monospace" font-size="9.5">HTTPS/WSS</text>
+
+  <!-- Column 2: Express Modular Monolith -->
+  <g transform="translate(324, 90)">
+    <rect width="450" height="314" rx="12" fill="#121212" stroke="#454545" />
+    <text x="20" y="30" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="0.8">EXPRESS.JS MODULAR API (NODE 22.24)</text>
+    <text x="20" y="48" fill="#8C8C8C" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">/api/v1 REST + Raw Webhook Route + Socket.io Real-Time + Cron Expiry Jobs</text>
+
+    <!-- Security Strip -->
+    <rect x="18" y="64" width="414" height="36" rx="8" fill="#FFFFFF" />
+    <text x="225" y="86" text-anchor="middle" fill="#000000" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700">Helmet CSP • Exact CORS • CSRF Origin • Rate Limit • Zod 4 • NoSQL Sanitize • RBAC</text>
+
+    <!-- Domain Module Grid (3x2) -->
+    <g font-family="ui-sans-serif, system-ui, sans-serif">
+      <rect x="18" y="114" width="130" height="54" rx="8" fill="#1A1A1A" stroke="#2D2D2D" />
+      <text x="28" y="135" fill="#FFFFFF" font-size="11.5" font-weight="600">Auth &amp; Colleges</text>
+      <text x="28" y="152" fill="#8E8E8E" font-size="10">JWT, OTP, TOTP MFA</text>
+
+      <rect x="160" y="114" width="130" height="54" rx="8" fill="#1A1A1A" stroke="#2D2D2D" />
+      <text x="170" y="135" fill="#FFFFFF" font-size="11.5" font-weight="600">Rentals &amp; Bookings</text>
+      <text x="170" y="152" fill="#8E8E8E" font-size="10">Half-open date locks</text>
+
+      <rect x="302" y="114" width="130" height="54" rx="8" fill="#1A1A1A" stroke="#2D2D2D" />
+      <text x="312" y="135" fill="#FFFFFF" font-size="11.5" font-weight="600">CampusX Skills</text>
+      <text x="312" y="152" fill="#8E8E8E" font-size="10">Orders &amp; revisions</text>
+
+      <rect x="18" y="180" width="130" height="54" rx="8" fill="#1A1A1A" stroke="#2D2D2D" />
+      <text x="28" y="201" fill="#FFFFFF" font-size="11.5" font-weight="600">Payments &amp; Ledger</text>
+      <text x="28" y="218" fill="#8E8E8E" font-size="10">Test checkout &amp; holds</text>
+
+      <rect x="160" y="180" width="130" height="54" rx="8" fill="#1A1A1A" stroke="#2D2D2D" />
+      <text x="170" y="201" fill="#FFFFFF" font-size="11.5" font-weight="600">QR &amp; Disputes</text>
+      <text x="170" y="218" fill="#8E8E8E" font-size="10">SHA-256 tokens, audit</text>
+
+      <rect x="302" y="180" width="130" height="54" rx="8" fill="#1A1A1A" stroke="#2D2D2D" />
+      <text x="312" y="201" fill="#FFFFFF" font-size="11.5" font-weight="600">Chat &amp; Moderation</text>
+      <text x="312" y="218" fill="#8E8E8E" font-size="10">Socket.io, CSV, analytics</text>
+    </g>
+
+    <!-- Bottom Health & Jobs Strip -->
+    <rect x="18" y="248" width="414" height="46" rx="8" fill="#181818" stroke="#2D2D2D" />
+    <text x="30" y="268" fill="#E5E5E5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">Scheduled Expiry Cron Jobs &amp; Health Probes</text>
+    <text x="30" y="284" fill="#8C8C8C" font-family="ui-monospace, monospace" font-size="10.5">/api/v1/health • /api/v1/health/ready • Redacted JSON Logger</text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="774" y1="210" x2="830" y2="210" stroke="#707070" stroke-width="1.5" />
+  <polygon points="830,210 822,205 822,215" fill="#707070" />
+  <text x="802" y="198" text-anchor="middle" fill="#A0A0A0" font-family="ui-monospace, monospace" font-size="9.5">SDK / TLS</text>
+
+  <!-- Column 3: Data & Providers -->
+  <g transform="translate(832, 90)">
+    <rect width="232" height="314" rx="12" fill="#121212" stroke="#303030" />
+    <text x="20" y="30" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="0.8">DATA &amp; PROVIDERS</text>
+    <text x="20" y="48" fill="#8C8C8C" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Isolated persistence &amp; external SDKs</text>
+
+    <rect x="18" y="68" width="196" height="52" rx="8" fill="#FFFFFF" />
+    <text x="30" y="90" fill="#000000" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700">MongoDB Atlas</text>
+    <text x="30" y="106" fill="#404040" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">Mongoose 9 • 24 Models • ACID Tx</text>
+
+    <rect x="18" y="132" width="196" height="46" rx="8" fill="#1B1B1B" stroke="#2D2D2D" />
+    <text x="30" y="152" fill="#F5F5F5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600">Razorpay (TEST MODE)</text>
+    <text x="30" y="168" fill="#8E8E8E" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">rzp_test_* • HMAC Webhooks</text>
+
+    <rect x="18" y="190" width="196" height="46" rx="8" fill="#1B1B1B" stroke="#2D2D2D" />
+    <text x="30" y="210" fill="#F5F5F5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600">S3 / R2 + Cloudinary</text>
+    <text x="30" y="226" fill="#8E8E8E" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">120s Signed Private URLs &amp; Images</text>
+
+    <rect x="18" y="248" width="196" height="46" rx="8" fill="#1B1B1B" stroke="#2D2D2D" />
+    <text x="30" y="268" fill="#F5F5F5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600">Nodemailer SMTP</text>
+    <text x="30" y="284" fill="#8E8E8E" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">Hashed OTP &amp; Password Reset</text>
+  </g>
+</svg>

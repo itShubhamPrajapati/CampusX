@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-labelledby="campusx-banner-title campusx-banner-desc">
+  <title id="campusx-banner-title">CampusX — Rent. Share. Earn. Connect.</title>
+  <desc id="campusx-banner-desc">Monochrome hero banner for CampusX, a college-exclusive peer-to-peer equipment rental and student micro-services marketplace.</desc>
+
+  <defs>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#1F1F1F" />
+    </pattern>
+
+    <linearGradient id="cardGloss" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#181818" />
+      <stop offset="100%" stop-color="#0B0B0B" />
+    </linearGradient>
+
+    <linearGradient id="borderHairline" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#383838" />
+      <stop offset="50%" stop-color="#6A6A6A" />
+      <stop offset="100%" stop-color="#242424" />
+    </linearGradient>
+
+    <linearGradient id="wordmarkShine" x1="-100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#D4D4D4" />
+      <stop offset="40%" stop-color="#FFFFFF" />
+      <stop offset="50%" stop-color="#FFFFFF" />
+      <stop offset="60%" stop-color="#D4D4D4" />
+      <stop offset="100%" stop-color="#E5E5E5" />
+      <animate attributeName="x1" values="-100%;150%;-100%" dur="6s" repeatCount="indefinite" />
+      <animate attributeName="x2" values="0%;250%;0%" dur="6s" repeatCount="indefinite" />
+    </linearGradient>
+  </defs>
+
+  <!-- Base Canvas -->
+  <rect width="1200" height="360" rx="18" fill="#000000" />
+  <rect width="1200" height="360" rx="18" fill="url(#dotGrid)" />
+  <rect x="0.75" y="0.75" width="1198.5" height="358.5" rx="17.25" fill="none" stroke="url(#borderHairline)" stroke-width="1.5" />
+
+  <!-- Subtle Geometric Corner Rings -->
+  <circle cx="1110" cy="60" r="180" fill="none" stroke="#161616" stroke-width="1" />
+  <circle cx="1110" cy="60" r="120" fill="none" stroke="#1E1E1E" stroke-width="1" stroke-dasharray="4 6" />
+
+  <!-- Left Content Column -->
+  <!-- Top Eyebrow Pill -->
+  <rect x="64" y="54" width="332" height="28" rx="14" fill="#111111" stroke="#303030" stroke-width="1" />
+  <circle cx="82" cy="68" r="3.5" fill="#FFFFFF">
+    <animate attributeName="opacity" values="1;0.35;1" dur="2.8s" repeatCount="indefinite" />
+  </circle>
+  <text x="95" y="72" fill="#D4D4D4" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="1.4">CAMPUS-VERIFIED PEER MARKETPLACE</text>
+
+  <!-- Brand Wordmark -->
+  <text x="64" y="160" fill="url(#wordmarkShine)" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="72" font-weight="800" letter-spacing="-2.5">CampusX</text>
+
+  <!-- Tagline -->
+  <text x="66" y="198" fill="#F5F5F5" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="22" font-weight="600" letter-spacing="0.3">Rent. Share. Earn. Connect.</text>
+
+  <!-- Concise Description -->
+  <text x="66" y="232" fill="#A0A0A0" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="14.5" font-weight="400">College-exclusive equipment rentals &amp; student micro-services powered by</text>
+  <text x="66" y="254" fill="#A0A0A0" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="14.5" font-weight="400">ACID date locking, QR handovers, virtual deposit ledgers &amp; real-time chat.</text>
+
+  <!-- Bottom Feature Pills -->
+  <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="600">
+    <rect x="64" y="284" width="122" height="32" rx="8" fill="#141414" stroke="#2D2D2D" />
+    <text x="125" y="304" text-anchor="middle" fill="#F5F5F5">Peer Rentals</text>
+
+    <rect x="198" y="284" width="136" height="32" rx="8" fill="#141414" stroke="#2D2D2D" />
+    <text x="266" y="304" text-anchor="middle" fill="#F5F5F5">CampusX Skills</text>
+
+    <rect x="346" y="284" width="128" height="32" rx="8" fill="#141414" stroke="#2D2D2D" />
+    <text x="410" y="304" text-anchor="middle" fill="#F5F5F5">QR Handover</text>
+
+    <rect x="486" y="284" width="164" height="32" rx="8" fill="#FFFFFF" />
+    <text x="568" y="304" text-anchor="middle" fill="#000000">Razorpay TEST MODE</text>
+  </g>
+
+  <!-- Right Monochrome Bento Architecture Preview -->
+  <!-- Card 1: Rental Slot -->
+  <g transform="translate(724, 52)">
+    <rect width="200" height="118" rx="12" fill="url(#cardGloss)" stroke="#2F2F2F" stroke-width="1" />
+    <rect x="16" y="16" width="66" height="20" rx="10" fill="#FFFFFF" />
+    <text x="49" y="29.5" text-anchor="middle" fill="#000000" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" font-weight="700">VERIFIED</text>
+    <text x="16" y="60" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700">Peer Equipment</text>
+    <text x="16" y="79" fill="#9A9A9A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Half-open [start, end)</text>
+    <rect x="16" y="92" width="168" height="12" rx="6" fill="#1E1E1E" />
+    <rect x="16" y="92" width="110" height="12" rx="6" fill="#E5E5E5" />
+  </g>
+
+  <!-- Card 2: QR Handover -->
+  <g transform="translate(940, 52)">
+    <rect width="196" height="118" rx="12" fill="url(#cardGloss)" stroke="#2F2F2F" stroke-width="1" />
+    <rect x="16" y="16" width="38" height="38" rx="6" fill="#FFFFFF" />
+    <rect x="22" y="22" width="10" height="10" fill="#000000" />
+    <rect x="38" y="22" width="10" height="10" fill="#000000" />
+    <rect x="22" y="38" width="10" height="10" fill="#000000" />
+    <rect x="36" y="36" width="12" height="12" fill="#000000" />
+    <text x="66" y="32" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="700">QR Handover</text>
+    <text x="66" y="49" fill="#9A9A9A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">One-time SHA-256</text>
+    <text x="16" y="82" fill="#D4D4D4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">CODE: X7K9P-M4Q2W</text>
+    <text x="16" y="100" fill="#7E7E7E" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Pickup &amp; Return Ledger</text>
+  </g>
+
+  <!-- Card 3: CampusX Skills + Real-Time Bar -->
+  <g transform="translate(724, 186)">
+    <rect width="412" height="122" rx="12" fill="url(#cardGloss)" stroke="#2F2F2F" stroke-width="1" />
+    <text x="20" y="32" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="700">CampusX Skills • Private S3 / R2 Delivery</text>
+    <text x="20" y="53" fill="#9E9E9E" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Structured orders, capped revisions, 120s signed URLs &amp; Socket.io chat</text>
+
+    <!-- Status Timeline Track -->
+    <line x1="28" y1="86" x2="384" y2="86" stroke="#2D2D2D" stroke-width="2" />
+    <line x1="28" y1="86" x2="290" y2="86" stroke="#FFFFFF" stroke-width="2" />
+    <circle cx="28" cy="86" r="5" fill="#FFFFFF" />
+    <circle cx="145" cy="86" r="5" fill="#FFFFFF" />
+    <circle cx="290" cy="86" r="6" fill="#FFFFFF" stroke="#525252" stroke-width="3" />
+    <circle cx="384" cy="86" r="5" fill="#1F1F1F" stroke="#525252" stroke-width="1.5" />
+
+    <text x="28" y="106" fill="#D4D4D4" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600">ORDER</text>
+    <text x="145" y="106" text-anchor="middle" fill="#D4D4D4" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600">TEST PAY</text>
+    <text x="290" y="106" text-anchor="middle" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700">DELIVERED</text>
+    <text x="384" y="106" text-anchor="end" fill="#777777" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600">REVIEW</text>
+  </g>
+</svg>
