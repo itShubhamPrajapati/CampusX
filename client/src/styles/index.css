@@ -47,9 +47,15 @@
   .cx-glass-dark {
     @apply border border-on-secondary/15 bg-secondary/90 backdrop-blur-md;
   }
+}
 
+@layer utilities {
   .pb-safe-nav {
-    padding-bottom: max(5.5rem, calc(4.75rem + env(safe-area-inset-bottom, 0px)));
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cx-bottom-nav-offset {
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

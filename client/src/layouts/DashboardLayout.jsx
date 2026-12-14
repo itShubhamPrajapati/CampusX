@@ -144,7 +144,7 @@ export function DashboardLayout() {
     <div className="flex min-h-screen bg-background text-on-background">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-secondary/45 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-secondary/45 backdrop-blur-sm lg:hidden"
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
@@ -154,7 +154,7 @@ export function DashboardLayout() {
         id="student-workspace-sidebar"
         aria-label="Student workspace sidebar"
         className={[
-          'fixed inset-y-0 left-0 z-40 flex w-[272px] max-w-[85vw] shrink-0 flex-col border-r border-outline bg-surface/95 backdrop-blur-md transition-transform duration-surface-enter lg:static lg:max-w-none lg:translate-x-0 lg:bg-surface lg:backdrop-blur-none',
+          'fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] shrink-0 flex-col border-r border-outline bg-surface/95 backdrop-blur-md transition-transform duration-surface-enter lg:static lg:max-w-none lg:translate-x-0 lg:bg-surface lg:backdrop-blur-none',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         ].join(' ')}
       >
@@ -265,7 +265,7 @@ export function DashboardLayout() {
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 pb-safe-nav sm:p-6 sm:pb-safe-nav lg:p-8 lg:pb-8">
+        <main className="min-w-0 flex-1 px-4 pt-4 pb-safe-nav sm:px-6 sm:pt-6 lg:p-8">
           <ErrorBoundary inline resetKey={pathname}>
             <Outlet />
           </ErrorBoundary>
@@ -273,56 +273,58 @@ export function DashboardLayout() {
       </div>
 
       {/* Floating Glass Pill Mobile Bottom Navigation */}
-      <nav
-        aria-label="Mobile quick workspace navigation"
-        className="fixed inset-x-3 bottom-3 z-30 mx-auto grid h-14 max-w-md grid-cols-4 rounded-full border border-outline bg-surface/85 p-1 shadow-modal backdrop-blur-md lg:hidden"
-      >
-        <NavLink
-          to="/rentals"
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
-              isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
-            }`
-          }
+      <div className="cx-bottom-nav-offset pointer-events-none fixed inset-x-0 z-30 flex justify-center px-3 lg:hidden">
+        <nav
+          aria-label="Mobile quick workspace navigation"
+          className="pointer-events-auto grid h-14 w-full max-w-md grid-cols-4 rounded-full border border-outline bg-surface/90 p-1 shadow-modal backdrop-blur-md"
         >
-          <Package className="h-4 w-4" aria-hidden="true" />
-          <span>Rentals</span>
-        </NavLink>
-        <NavLink
-          to="/services"
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
-              isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
-            }`
-          }
-        >
-          <Briefcase className="h-4 w-4" aria-hidden="true" />
-          <span>Services</span>
-        </NavLink>
-        <NavLink
-          to="/dashboard/bookings"
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
-              isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
-            }`
-          }
-        >
-          <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-          <span>Bookings</span>
-        </NavLink>
-        <NavLink
-          to="/dashboard"
-          end
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
-              isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
-            }`
-          }
-        >
-          <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-          <span>Overview</span>
-        </NavLink>
-      </nav>
+          <NavLink
+            to="/rentals"
+            className={({ isActive }) =>
+              `flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
+              }`
+            }
+          >
+            <Package className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate">Rentals</span>
+          </NavLink>
+          <NavLink
+            to="/services"
+            className={({ isActive }) =>
+              `flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
+              }`
+            }
+          >
+            <Briefcase className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate">Services</span>
+          </NavLink>
+          <NavLink
+            to="/dashboard/bookings"
+            className={({ isActive }) =>
+              `flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
+              }`
+            }
+          >
+            <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate">Bookings</span>
+          </NavLink>
+          <NavLink
+            to="/dashboard"
+            end
+            className={({ isActive }) =>
+              `flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                isActive ? 'bg-primary text-on-primary shadow-card' : 'text-secondary-text hover:text-on-surface'
+              }`
+            }
+          >
+            <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate">Overview</span>
+          </NavLink>
+        </nav>
+      </div>
     </div>
   );
 }
