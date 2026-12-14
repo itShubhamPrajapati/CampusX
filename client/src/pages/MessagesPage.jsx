@@ -22,10 +22,10 @@ export function MessagesPage() {
   }, [conversationId, conversations, navigate]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold text-neutral-900">Messages</h1>
-        <p className="mt-1 text-sm text-neutral-600">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface p-5 sm:p-6">
+        <h1 className="font-display text-2xl font-extrabold text-on-surface">Messages</h1>
+        <p className="mt-1 text-sm text-secondary-text">
           Direct text messaging strictly between verified participants of an active booking or
           service order.
         </p>
@@ -38,19 +38,19 @@ export function MessagesPage() {
           onRetry={() => listQuery.refetch()}
         />
       ) : (
-        <div className="grid overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm lg:grid-cols-[320px_1fr]">
+        <div className="cx-surface grid min-w-0 overflow-hidden lg:grid-cols-[320px_1fr]">
           <div
             className={[
-              'border-b border-neutral-200 lg:block lg:border-b-0 lg:border-r',
+              'min-w-0 border-b border-outline lg:block lg:border-b-0 lg:border-r',
               conversationId ? 'hidden' : 'block',
             ].join(' ')}
           >
-            <div className="border-b border-neutral-100 px-4 py-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+            <div className="border-b border-outline px-4 py-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-secondary-text">
                 Inbox ({conversations.length})
               </p>
             </div>
-            <div className="max-h-[520px] overflow-y-auto">
+            <div className="max-h-[clamp(360px,calc(100dvh-16rem),560px)] overflow-y-auto">
               <ConversationList
                 conversations={conversations}
                 selectedId={conversationId || ''}
@@ -60,7 +60,7 @@ export function MessagesPage() {
             </div>
           </div>
 
-          <div className={[conversationId ? 'block' : 'hidden lg:block'].join(' ')}>
+          <div className={['min-w-0', conversationId ? 'block' : 'hidden lg:block'].join(' ')}>
             <ChatWindow
               conversationId={conversationId || ''}
               onBack={() => navigate('/dashboard/messages')}

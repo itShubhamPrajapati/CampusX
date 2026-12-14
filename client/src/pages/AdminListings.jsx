@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Archive, Package, PauseCircle, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
+import { Modal } from '../components/ui/Modal.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import {
   useAdminRentalsQuery,
@@ -37,15 +38,6 @@ export function AdminListings() {
   const listings = listQuery.data?.data?.listings ?? [];
   const pagination = listQuery.data?.data?.pagination ?? { page: 1, totalPages: 1 };
 
-  useEffect(() => {
-    if (!confirmArchiveItem) return undefined;
-    function onKeyDown(e) {
-      if (e.key === 'Escape') setConfirmArchiveItem(null);
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmArchiveItem]);
-
   async function handleModerate(targetStatus, itemOverride = null) {
     const target = itemOverride || moderatingItem;
     if (!target) return;
@@ -70,12 +62,12 @@ export function AdminListings() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-neutral-900">
+      <div className="cx-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-on-surface">
             Rental Catalog Moderation
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-secondary-text">
             Pause, restore, or permanently archive non-compliant listings while protecting active bookings.
           </p>
         </div>
@@ -87,7 +79,7 @@ export function AdminListings() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
+      <div className="cx-surface flex flex-wrap items-center gap-3 p-4">
         <input
           type="search"
           aria-label="Search rental listings"
@@ -291,26 +283,20 @@ export function AdminListings() {
         </div>
       )}
 
-      {confirmArchiveItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-archive-rental-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/50 p-4"
-        >
-          <div className="w-full max-w-md space-y-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-xl">
-            <h2
-              id="confirm-archive-rental-title"
-              className="font-display text-lg font-bold text-neutral-900"
-            >
-              Confirm Permanent Archive
-            </h2>
-            <p className="text-xs text-neutral-600">
-              Archiving <strong>{confirmArchiveItem.title}</strong> is permanent and cannot be
-              undone. Existing booking history remains preserved; active booking holds will block
-              archiving.
+      <Modal
+        isOpen={Boolean(confirmArchiveItem)}
+        onClose={() => setConfirmArchiveItem(null)}
+        title="Confirm Permanent Archive"
+        maxWidthClass="max-w-md"
+      >
+        {confirmArchiveItem && (
+          <div className="space-y-4">
+            <p className="text-xs leading-relaxed text-secondary-text">
+              Archiving <strong className="text-on-surface">{confirmArchiveItem.title}</strong> is
+              permanent and cannot be undone. Existing booking history remains preserved; active
+              booking holds will block archiving.
             </p>
-            <div className="rounded-xl bg-neutral-50 p-3 text-xs text-neutral-700">
+            <div className="rounded-xl border border-outline bg-background p-3 text-xs text-on-surface">
               Audit Reason: <span className="font-medium">{reason.trim()}</span>
             </div>
             <div className="flex justify-end gap-2">
@@ -333,8 +319,8 @@ export function AdminListings() {
               </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

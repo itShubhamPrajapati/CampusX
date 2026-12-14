@@ -167,9 +167,9 @@ export function CreateRentalListing() {
             <Badge variant="indigo">Step-by-Step Draft & Publish</Badge>
             {savedDraft && <RentalStatusBadge status={savedDraft.status} />}
           </div>
-          <h2 className="mt-2 font-display text-2xl font-bold text-neutral-900">
+          <h1 className="mt-2 font-display text-2xl font-bold text-on-surface">
             Add a Rental Item
-          </h2>
+          </h1>
         </div>
       </div>
 

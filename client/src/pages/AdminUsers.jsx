@@ -202,12 +202,12 @@ export function AdminUsers() {
           onRetry={() => listQuery.refetch()}
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <div className="space-y-3">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[1fr_360px]">
+          <div className="min-w-0 space-y-3">
             {users.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-neutral-200 bg-white p-10 text-center">
-                <Users className="mx-auto h-8 w-8 text-neutral-300" aria-hidden="true" />
-                <p className="mt-2 text-sm font-semibold text-neutral-700">No matching students</p>
+              <div className="cx-surface border-dashed p-10 text-center">
+                <Users className="mx-auto h-8 w-8 text-outline-variant" aria-hidden="true" />
+                <p className="mt-2 text-sm font-semibold text-on-surface">No matching students</p>
               </div>
             ) : (
               users.map((student) => {
@@ -222,15 +222,15 @@ export function AdminUsers() {
                       setConfirmToggle(false);
                     }}
                     className={[
-                      'flex w-full items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-colors',
+                      'flex w-full min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                       selected
-                        ? 'border-brand-600 bg-brand-50/40'
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50',
+                        ? 'border-primary bg-primary-container shadow-card'
+                        : 'border-outline bg-surface hover:bg-background',
                     ].join(' ')}
                   >
-                    <div>
-                      <p className="text-sm font-bold text-neutral-900">{student.fullName}</p>
-                      <p className="mt-0.5 text-xs text-neutral-500">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-on-surface">{student.fullName}</p>
+                      <p className="mt-0.5 truncate text-xs text-secondary-text">
                         {student.department || 'Department unset'} •{' '}
                         {formatAcademicYear(student.academicYear)} •{' '}
                         {student.college?.name || 'College'}
@@ -282,11 +282,11 @@ export function AdminUsers() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+          <div className="cx-surface min-w-0 p-5">
             {!selectedUserId ? (
-              <div className="py-12 text-center text-xs text-neutral-500">
-                <UserCheck className="mx-auto h-8 w-8 text-neutral-300" aria-hidden="true" />
-                <p className="mt-2 font-semibold text-neutral-700">Select a student</p>
+              <div className="py-12 text-center text-xs text-secondary-text">
+                <UserCheck className="mx-auto h-8 w-8 text-outline-variant" aria-hidden="true" />
+                <p className="mt-2 font-semibold text-on-surface">Select a student</p>
                 <p className="mt-1">View safety metrics or suspend/restore account status.</p>
               </div>
             ) : detailQuery.isLoading ? (

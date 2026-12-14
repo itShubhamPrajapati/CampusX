@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Archive, Briefcase, PauseCircle, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
+import { Modal } from '../components/ui/Modal.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import {
   useAdminServicesQuery,
@@ -37,15 +38,6 @@ export function AdminServices() {
   const services = listQuery.data?.data?.services ?? [];
   const pagination = listQuery.data?.data?.pagination ?? { page: 1, totalPages: 1 };
 
-  useEffect(() => {
-    if (!confirmArchiveService) return undefined;
-    function onKeyDown(e) {
-      if (e.key === 'Escape') setConfirmArchiveService(null);
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmArchiveService]);
-
   async function handleModerate(targetStatus, serviceOverride = null) {
     const target = serviceOverride || moderatingService;
     if (!target) return;
@@ -70,12 +62,12 @@ export function AdminServices() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-neutral-900">
+      <div className="cx-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-on-surface">
             Service Catalog Moderation
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-secondary-text">
             Enforce academic integrity and marketplace rules while preserving historical service
             orders.
           </p>
@@ -88,7 +80,7 @@ export function AdminServices() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
+      <div className="cx-surface flex flex-wrap items-center gap-3 p-4">
         <input
           type="search"
           aria-label="Search service listings"
@@ -290,25 +282,19 @@ export function AdminServices() {
         </div>
       )}
 
-      {confirmArchiveService && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-archive-service-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/50 p-4"
-        >
-          <div className="w-full max-w-md space-y-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-xl">
-            <h2
-              id="confirm-archive-service-title"
-              className="font-display text-lg font-bold text-neutral-900"
-            >
-              Confirm Permanent Archive
-            </h2>
-            <p className="text-xs text-neutral-600">
-              Archiving <strong>{confirmArchiveService.title}</strong> is permanent and cannot be
-              undone. Open or in-progress service orders prevent archiving.
+      <Modal
+        isOpen={Boolean(confirmArchiveService)}
+        onClose={() => setConfirmArchiveService(null)}
+        title="Confirm Permanent Archive"
+        maxWidthClass="max-w-md"
+      >
+        {confirmArchiveService && (
+          <div className="space-y-4">
+            <p className="text-xs leading-relaxed text-secondary-text">
+              Archiving <strong className="text-on-surface">{confirmArchiveService.title}</strong> is
+              permanent and cannot be undone. Open or in-progress service orders prevent archiving.
             </p>
-            <div className="rounded-xl bg-neutral-50 p-3 text-xs text-neutral-700">
+            <div className="rounded-xl border border-outline bg-background p-3 text-xs text-on-surface">
               Audit Reason: <span className="font-medium">{reason.trim()}</span>
             </div>
             <div className="flex justify-end gap-2">
@@ -331,8 +317,8 @@ export function AdminServices() {
               </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

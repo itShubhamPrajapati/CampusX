@@ -109,6 +109,15 @@ export function DisputeDetail() {
         </div>
       </div>
 
+      <div className="cx-surface p-5 sm:p-6">
+        <p className="text-xs font-semibold uppercase tracking-wider text-secondary-text">
+          Rental Dispute • {dispute.reasonCategory?.replace(/_/g, ' ')}
+        </p>
+        <h1 className="mt-1 font-display text-xl font-bold text-on-surface sm:text-2xl">
+          {dispute.title}
+        </h1>
+      </div>
+
       {depositHold && <DepositSummary deposit={depositHold} />}
 
       <DisputeTimeline dispute={dispute} />

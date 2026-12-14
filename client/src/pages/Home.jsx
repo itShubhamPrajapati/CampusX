@@ -21,10 +21,7 @@ import { PageContainer } from '../components/layout/PageContainer.jsx';
 import AnimatedContent from '../components/ui/AnimatedContent.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
-import GlassIcons from '../components/ui/GlassIcons.jsx';
-import GlassSurface from '../components/ui/GlassSurface.jsx';
 import { Input } from '../components/ui/Input.jsx';
-import StarBorder from '../components/ui/StarBorder.jsx';
 import Stepper, { Step } from '../components/ui/Stepper.jsx';
 
 const RENTAL_HIGHLIGHTS = [
@@ -158,135 +155,83 @@ export function Home() {
               </form>
 
               <div className="flex flex-wrap items-center gap-3">
-                <StarBorder
-                  as={Link}
-                  to="/register"
-                  theme="dark"
-                  radius={10}
-                  stars={1}
-                  trailLength={0.32}
-                  glow={0.55}
-                  className="px-5 py-2.5 text-sm font-semibold"
-                >
+                <Button as={Link} to="/register" variant="primary" size="lg">
                   Create Student Account
-                </StarBorder>
-                <Button
-                  as={Link}
-                  to="/dashboard"
-                  variant="outline"
-                  size="md"
-                  className="bg-surface/80 backdrop-blur-md"
-                >
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <Button as={Link} to="/dashboard" variant="outline" size="lg">
                   View Student Dashboard
                 </Button>
               </div>
             </AnimatedContent>
 
-            {/* Stitch Showcase Bento Right Column */}
-            <div className="grid grid-cols-1 gap-4 rounded-2xl border border-outline bg-background bg-[radial-gradient(#d4d4d4_1px,transparent_1px)] p-4 [background-size:16px_16px] sm:grid-cols-2 sm:p-5 lg:col-span-6">
-              <GlassSurface
-                width="100%"
-                height="auto"
-                borderRadius={12}
-                refraction={false}
-                backgroundOpacity={0.78}
-                saturation={0}
-                redOffset={0}
-                greenOffset={0}
-                blueOffset={0}
-                className="border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
-              >
-                <div className="flex h-full flex-col justify-between p-5">
+            {/* Showcase Bento Right Column */}
+            <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border border-outline bg-background bg-[radial-gradient(#d4d4d4_1px,transparent_1px)] p-4 [background-size:16px_16px] sm:grid-cols-2 sm:p-5 lg:col-span-6">
+              <div className="flex h-full min-w-0 flex-col justify-between rounded-xl border border-outline bg-surface p-5 shadow-card">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
+                    <Package className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <Badge variant="success">Available</Badge>
+                </div>
+                <div className="mt-6 space-y-1">
+                  <p className="text-xs font-semibold text-secondary-text">Academic &amp; Lab Gear</p>
+                  <h2 className="font-title text-base font-bold text-on-surface">
+                    Peer Equipment Rentals
+                  </h2>
+                  <p className="text-xs text-secondary-text">
+                    Calendar-locked slots • Virtual deposit ledger
+                  </p>
+                </div>
+                <div className="mt-4 border-t border-outline pt-3">
+                  <Link
+                    to="/rentals"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    Browse Rentals <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-4">
+                <div className="flex min-w-0 flex-col justify-between rounded-xl border border-outline bg-surface p-5 shadow-card">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
-                      <Package className="h-5 w-5" aria-hidden="true" />
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-secondary-container text-on-secondary-container">
+                      <Sparkles className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <Badge variant="success">Available</Badge>
+                    <Badge variant="indigo">CampusX Skills</Badge>
                   </div>
-                  <div className="mt-6 space-y-1">
-                    <p className="text-xs font-semibold text-secondary-text">Academic &amp; Lab Gear</p>
+                  <div className="mt-4 space-y-1">
                     <h2 className="font-title text-base font-bold text-on-surface">
-                      Peer Equipment Rentals
+                      Student Micro-Services
                     </h2>
                     <p className="text-xs text-secondary-text">
-                      Calendar-locked slots • Virtual deposit ledger
+                      Fixed prices • Structured delivery revisions
                     </p>
                   </div>
-                  <div className="mt-4 border-t border-outline pt-3">
-                    <Link
-                      to="/rentals"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                    >
-                      Browse Rentals <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </div>
                 </div>
-              </GlassSurface>
 
-              <div className="flex flex-col gap-4">
-                <GlassSurface
-                  width="100%"
-                  height="auto"
-                  borderRadius={12}
-                  refraction={false}
-                  backgroundOpacity={0.78}
-                  saturation={0}
-                  redOffset={0}
-                  greenOffset={0}
-                  blueOffset={0}
-                  className="border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
-                >
-                  <div className="flex flex-col justify-between p-5">
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-secondary-container text-on-secondary-container">
-                        <Sparkles className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <Badge variant="indigo">CampusX Skills</Badge>
-                    </div>
-                    <div className="mt-4 space-y-1">
-                      <h2 className="font-title text-base font-bold text-on-surface">
-                        Student Micro-Services
-                      </h2>
-                      <p className="text-xs text-secondary-text">
-                        Fixed prices • Structured delivery revisions
+                <div className="cx-glass flex min-w-0 items-center justify-between gap-3 rounded-xl p-4 shadow-card">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
+                      <QrCode className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-on-surface">Digital QR Handover</p>
+                      <p className="truncate text-[11px] text-secondary-text">
+                        One-time pickup &amp; return verification
                       </p>
                     </div>
                   </div>
-                </GlassSurface>
-
-                <GlassSurface
-                  width="100%"
-                  height="auto"
-                  borderRadius={12}
-                  distortionScale={-120}
-                  displace={0.25}
-                  backgroundOpacity={0.7}
-                  saturation={0}
-                  redOffset={0}
-                  greenOffset={0}
-                  blueOffset={0}
-                  className="border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
-                >
-                  <div className="flex items-center justify-between gap-3 p-4">
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
-                        <QrCode className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <p className="text-xs font-bold text-on-surface">Digital QR Handover</p>
-                        <p className="text-[11px] text-secondary-text">One-time pickup &amp; return verification</p>
-                      </div>
-                    </div>
-                    <Badge variant="info">CONFIRMED</Badge>
-                  </div>
-                </GlassSurface>
+                  <Badge variant="info" className="shrink-0">CONFIRMED</Badge>
+                </div>
               </div>
             </div>
           </div>
         </PageContainer>
       </section>
 
-      {/* Monochrome Glass Ecosystem Navigation Dock */}
+      {/* Monochrome Ecosystem Navigation Dock */}
       <section className="border-b border-outline bg-background py-10">
         <PageContainer>
           <div className="mb-6 flex flex-col items-center text-center">
@@ -297,69 +242,28 @@ export function Home() {
               Everything Verified Peers Need in One Workspace
             </h2>
           </div>
-          <GlassIcons
-            items={[
-              {
-                id: 'mod-rentals',
-                icon: <Package aria-hidden="true" />,
-                color: 'obsidian',
-                label: 'Rentals',
-                onClick: () => navigate('/rentals'),
-              },
-              {
-                id: 'mod-services',
-                icon: <Briefcase aria-hidden="true" />,
-                color: 'charcoal',
-                label: 'Services',
-                onClick: () => navigate('/services'),
-              },
-              {
-                id: 'mod-bookings',
-                icon: <CalendarCheck aria-hidden="true" />,
-                color: 'graphite',
-                label: 'Bookings',
-                onClick: () => navigate('/dashboard/bookings'),
-              },
-              {
-                id: 'mod-handover',
-                icon: <QrCode aria-hidden="true" />,
-                color: 'ash',
-                label: 'QR Handover',
-                onClick: () => navigate('/dashboard/bookings'),
-              },
-              {
-                id: 'mod-deposits',
-                icon: <Shield aria-hidden="true" />,
-                color: 'slate',
-                label: 'Deposit Ledger',
-                onClick: () => navigate('/dashboard/deposits'),
-              },
-              {
-                id: 'mod-chat',
-                icon: <MessageSquare aria-hidden="true" />,
-                color: 'charcoal',
-                label: 'Campus Chat',
-                onClick: () => navigate('/dashboard/messages'),
-              },
-            ]}
-            size={68}
-            gap={44}
-            columns={6}
-            roundness={0.55}
-            refraction={0.75}
-            bevel={0.6}
-            dispersion={0}
-            frost={0.22}
-            shine={0.85}
-            tint="#ffffff"
-            tintOpacity={0.45}
-            iconColor="#111111"
-            plate="tilt"
-            tilt={24}
-            hover="lift"
-            labels="always"
-            theme="light"
-          />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              { to: '/rentals', icon: Package, label: 'Rentals', sub: 'Academic gear' },
+              { to: '/services', icon: Briefcase, label: 'Services', sub: 'Student skills' },
+              { to: '/dashboard/bookings', icon: CalendarCheck, label: 'Bookings', sub: 'Date slots' },
+              { to: '/dashboard/bookings', icon: QrCode, label: 'QR Handover', sub: 'Pickup & return' },
+              { to: '/dashboard/deposits', icon: Shield, label: 'Deposit Ledger', sub: 'Virtual holds' },
+              { to: '/dashboard/messages', icon: MessageSquare, label: 'Campus Chat', sub: 'Verified peers' },
+            ].map(({ to, icon: ModIcon, label, sub }) => (
+              <Link
+                key={label}
+                to={to}
+                className="group flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-outline bg-surface p-3.5 text-center shadow-card transition-all duration-state-change hover:-translate-y-0.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-outline bg-primary-container text-primary transition-colors group-hover:bg-primary group-hover:text-on-primary">
+                  <ModIcon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="text-xs font-bold text-on-surface">{label}</span>
+                <span className="text-[11px] text-secondary-text">{sub}</span>
+              </Link>
+            ))}
+          </div>
         </PageContainer>
       </section>
 
@@ -552,7 +456,7 @@ export function Home() {
             stagger={0.08}
             className="grid gap-6 lg:grid-cols-3"
           >
-            <div className="rounded-xl border border-outline bg-surface/80 p-6 shadow-card backdrop-blur-md transition-colors hover:border-primary/35">
+            <div className="rounded-xl border border-outline bg-surface p-6 shadow-card transition-colors hover:border-primary/35">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-outline bg-primary-container text-on-primary-container">
                 <Users className="h-5 w-5" aria-hidden="true" />
               </div>
@@ -565,7 +469,7 @@ export function Home() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-outline bg-surface/80 p-6 shadow-card backdrop-blur-md transition-colors hover:border-primary/35">
+            <div className="rounded-xl border border-outline bg-surface p-6 shadow-card transition-colors hover:border-primary/35">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-outline bg-warning-container text-on-warning-container">
                 <Wallet className="h-5 w-5" aria-hidden="true" />
               </div>
@@ -578,7 +482,7 @@ export function Home() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-outline bg-surface/80 p-6 shadow-card backdrop-blur-md transition-colors hover:border-primary/35">
+            <div className="rounded-xl border border-outline bg-surface p-6 shadow-card transition-colors hover:border-primary/35">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-outline bg-success-container text-on-success-container">
                 <QrCode className="h-5 w-5" aria-hidden="true" />
               </div>

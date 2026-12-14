@@ -294,15 +294,15 @@ export function BookingDetail() {
         </form>
       )}
 
-      <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 pb-4">
-          <div>
-            <p className="font-mono text-xs font-semibold text-brand-700">
+      <div className="cx-surface min-w-0 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-4">
+          <div className="min-w-0">
+            <p className="font-mono text-xs font-semibold text-primary">
               {booking.bookingNumber}
             </p>
-            <h2 className="mt-1 font-display text-2xl font-bold text-neutral-900">
+            <h1 className="mt-1 font-display text-2xl font-bold text-on-surface">
               {booking.item?.title || 'Rental Item'}
-            </h2>
+            </h1>
           </div>
           <BookingStatusBadge status={booking.status} />
         </div>

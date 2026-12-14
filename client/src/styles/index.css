@@ -36,12 +36,20 @@
 }
 
 @layer components {
+  .cx-surface {
+    @apply rounded-xl border border-outline bg-surface shadow-card;
+  }
+
   .cx-glass {
-    @apply border border-outline bg-surface/80 backdrop-blur-md;
+    @apply border border-outline bg-surface/85 backdrop-blur-md;
   }
 
   .cx-glass-dark {
     @apply border border-on-secondary/15 bg-secondary/90 backdrop-blur-md;
+  }
+
+  .pb-safe-nav {
+    padding-bottom: max(5.5rem, calc(4.75rem + env(safe-area-inset-bottom, 0px)));
   }
 }
 

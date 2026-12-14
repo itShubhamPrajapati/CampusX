@@ -34,13 +34,13 @@ export function TransactionHistory() {
   const meta = paymentsQuery.data?.meta;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-card sm:flex-row sm:items-center">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-neutral-900">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold text-on-surface">
             Transaction &amp; Test Gateway History
-          </h2>
-          <p className="mt-1 text-sm text-neutral-600">
+          </h1>
+          <p className="mt-1 text-sm text-secondary-text">
             CampusX Mock Demo &amp; Razorpay Test Mode records — no real money is collected or
             settled.
           </p>
@@ -53,7 +53,7 @@ export function TransactionHistory() {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm text-neutral-800"
+          className="min-h-[40px] w-full rounded-lg border border-outline bg-surface px-3.5 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-auto"
         >
           <option value="ALL">All Statuses</option>
           <option value="SUCCEEDED">Captured / Succeeded</option>
@@ -78,10 +78,10 @@ export function TransactionHistory() {
               setPage(1);
             }}
             className={[
-              'rounded-xl px-4 py-2 text-xs font-semibold transition-colors',
+              'min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               targetType === tab.value
-                ? 'bg-neutral-900 text-white'
-                : 'border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50',
+                ? 'bg-primary text-on-primary shadow-card'
+                : 'border border-outline bg-surface text-secondary-text hover:bg-surface-container-low hover:text-on-surface',
             ].join(' ')}
           >
             {tab.label}
@@ -99,10 +99,10 @@ export function TransactionHistory() {
               setPage(1);
             }}
             className={[
-              'rounded-xl px-4 py-2 text-xs font-semibold transition-colors',
+              'min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               role === tab.value
-                ? 'bg-brand-700 text-white'
-                : 'border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50',
+                ? 'bg-secondary text-on-secondary shadow-card'
+                : 'border border-outline bg-surface text-secondary-text hover:bg-surface-container-low hover:text-on-surface',
             ].join(' ')}
           >
             {tab.label}

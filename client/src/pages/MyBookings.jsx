@@ -54,15 +54,15 @@ export function MyBookings() {
   const meta = bookingsQuery.data?.meta;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-card sm:flex-row sm:items-center">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-neutral-900">My Rental Bookings</h2>
-          <p className="mt-1 text-sm text-neutral-600">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold text-on-surface">My Rental Bookings</h1>
+          <p className="mt-1 text-sm text-secondary-text">
             Track your outgoing booking requests, owner approvals, and reservation holds.
           </p>
         </div>
-        <Button as={Link} to="/rentals" variant="primary" size="sm">
+        <Button as={Link} to="/rentals" variant="primary" size="sm" className="shrink-0">
           <Package className="h-4 w-4" aria-hidden="true" />
           Browse Rentals
         </Button>
@@ -79,10 +79,10 @@ export function MyBookings() {
               setPage(1);
               setCancellingId(null);
             }}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+            className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               statusFilter === tab.value
-                ? 'bg-brand-700 text-white shadow-sm'
-                : 'border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-100'
+                ? 'bg-primary text-on-primary shadow-card'
+                : 'border border-outline bg-surface text-secondary-text hover:bg-surface-container-low hover:text-on-surface'
             }`}
           >
             {tab.label}

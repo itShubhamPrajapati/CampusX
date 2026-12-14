@@ -50,15 +50,15 @@ export function MyServiceOrders() {
   const meta = ordersQuery.data?.meta;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-card sm:flex-row sm:items-center">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-neutral-900">My Service Orders</h2>
-          <p className="mt-1 text-sm text-neutral-600">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold text-on-surface">My Service Orders</h1>
+          <p className="mt-1 text-sm text-secondary-text">
             Track service requests, simulated checkouts, delivered work, revisions, and completions.
           </p>
         </div>
-        <Button as={Link} to="/services" variant="primary" size="sm">
+        <Button as={Link} to="/services" variant="primary" size="sm" className="shrink-0">
           <Briefcase className="h-4 w-4" aria-hidden="true" />
           Browse Campus Services
         </Button>
@@ -74,10 +74,10 @@ export function MyServiceOrders() {
               setPage(1);
             }}
             className={[
-              'rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors',
+              'min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
               statusFilter === opt.value
-                ? 'bg-brand-700 text-white'
-                : 'border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50',
+                ? 'bg-primary text-on-primary shadow-card'
+                : 'border border-outline bg-surface text-secondary-text hover:bg-surface-container-low hover:text-on-surface',
             ].join(' ')}
           >
             {opt.label}

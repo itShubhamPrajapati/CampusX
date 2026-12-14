@@ -31,18 +31,18 @@ export function AdminAuditLogs() {
   const pagination = logsQuery.data?.data?.pagination ?? { page: 1, totalPages: 1 };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold text-neutral-900">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface p-5 sm:p-6">
+        <h1 className="font-display text-2xl font-extrabold text-on-surface">
           Administrative Audit Logs
         </h1>
-        <p className="mt-1 text-sm text-neutral-600">
+        <p className="mt-1 text-sm text-secondary-text">
           Immutable append-only history of administrative verifications, moderations, exports,
           and platform setting updates.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
+      <div className="cx-surface flex flex-wrap items-center gap-3 p-4">
         <select
           aria-label="Target type filter"
           value={targetType}
@@ -155,11 +155,12 @@ export function AdminAuditLogs() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-neutral-400">{formatISTTimestamp(entry.createdAt)}</span>
+                    <span className="tabular-nums text-secondary-text">{formatISTTimestamp(entry.createdAt)}</span>
                     <button
                       type="button"
+                      aria-expanded={expanded}
                       onClick={() => setExpandedId(expanded ? null : entry.id)}
-                      className="font-semibold text-brand-700 hover:underline"
+                      className="rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-surface-container-low hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       {expanded ? 'Hide Detail' : 'Detail'}
                     </button>

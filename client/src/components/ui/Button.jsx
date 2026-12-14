@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import { Loader2 } from 'lucide-react';
 
 const VARIANT_CLASSES = {
@@ -19,16 +20,19 @@ const SIZE_CLASSES = {
   lg: 'min-h-[44px] px-6 py-2.5 text-sm rounded-lg',
 };
 
-export function Button({
-  as: Component = 'button',
-  variant = 'primary',
-  size = 'md',
-  isLoading = false,
-  disabled = false,
-  className = '',
-  children,
-  ...props
-}) {
+export const Button = forwardRef(function Button(
+  {
+    as: Component = 'button',
+    variant = 'primary',
+    size = 'md',
+    isLoading = false,
+    disabled = false,
+    className = '',
+    children,
+    ...props
+  },
+  ref
+) {
   const isDisabled = disabled || isLoading;
   const classes = [
     'inline-flex items-center justify-center gap-2 font-semibold transition-all duration-button-feedback ease-button-feedback',
@@ -41,12 +45,13 @@ export function Button({
 
   return (
     <Component
+      ref={ref}
       className={classes}
       disabled={Component === 'button' ? isDisabled : undefined}
       {...props}
     >
-      {isLoading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+      {isLoading && <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />}
       {children}
     </Component>
   );
-}
+});

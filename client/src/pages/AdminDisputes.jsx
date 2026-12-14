@@ -20,11 +20,11 @@ export function AdminDisputes() {
 
   return (
     <div className="cx-enter space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-outline bg-surface p-6 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-on-surface">
+      <div className="cx-surface flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold text-on-surface">
             Campus Dispute Moderation Queue
-          </h2>
+          </h1>
           <p className="mt-1 text-sm text-secondary-text">
             Review private evidence from both students and settle frozen security deposit holds
             atomically.
@@ -38,7 +38,7 @@ export function AdminDisputes() {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="h-10 rounded-lg border border-outline-variant bg-surface px-3.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+          className="min-h-[40px] w-full rounded-lg border border-outline bg-surface px-3.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-auto"
         >
           <option value="ALL">All Disputes</option>
           <option value="OPEN">Open</option>
@@ -68,7 +68,7 @@ export function AdminDisputes() {
               key={dispute.id}
               className="flex flex-col justify-between gap-4 rounded-xl border border-outline bg-surface p-5 transition-colors hover:border-primary/35 sm:flex-row sm:items-center"
             >
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <DisputeStatusBadge status={dispute.status} />
                   <span className="text-xs font-semibold text-secondary-text">
@@ -81,9 +81,9 @@ export function AdminDisputes() {
                     })}
                   </span>
                 </div>
-                <h3 className="font-display text-base font-bold text-on-surface">
+                <h2 className="font-display text-base font-bold text-on-surface">
                   {dispute.title}
-                </h3>
+                </h2>
                 <p className="text-xs tabular-nums text-secondary-text">
                   Owner: {dispute.ownerId?.fullName} • Renter: {dispute.renterId?.fullName} •{' '}
                   {formatISTTimestamp(dispute.createdAt)}
