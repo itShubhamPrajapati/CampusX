@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { RouterProvider } from 'react-router-dom';
 import { ErrorBoundary } from '../components/common/ErrorBoundary.jsx';
+import GradualBlur from '../components/ui/GradualBlur.jsx';
 import { AuthProvider } from '../context/AuthContext.jsx';
 import { SocketProvider } from '../context/SocketContext.jsx';
 import { router } from './router.jsx';
@@ -28,6 +29,18 @@ export function App() {
         <AuthProvider onSessionReset={() => queryClient.clear()}>
           <SocketProvider>
             <RouterProvider router={router} />
+            <GradualBlur
+              target="page"
+              position="bottom"
+              height="3.25rem"
+              strength={1.35}
+              layers={6}
+              curve="bezier"
+              exponential
+              tint="rgba(245, 245, 245, 0.72)"
+              autoHide
+              zIndex={20}
+            />
             <Toaster
               position="top-right"
               toastOptions={{

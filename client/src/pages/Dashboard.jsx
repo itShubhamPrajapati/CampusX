@@ -17,6 +17,7 @@ import {
 import { Link } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
+import GlassIcons from '../components/ui/GlassIcons.jsx';
 import { SkeletonBox } from '../components/ui/Skeleton.jsx';
 import { formatAcademicYear } from '../features/auth/authUtils.js';
 import {
@@ -56,12 +57,12 @@ const ROLE_CAPABILITIES = [
 ];
 
 const QUICK_ACTIONS = [
-  { to: '/dashboard/listings/new', icon: PlusCircle, label: 'Add Item', hint: 'New rental listing' },
-  { to: '/dashboard/services/new', icon: Briefcase, label: 'Post Skill', hint: 'New micro-service' },
-  { to: '/dashboard/bookings', icon: CalendarCheck, label: 'Bookings', hint: 'Manage reservations' },
-  { to: '/dashboard/deposits', icon: Shield, label: 'Deposits', hint: 'Virtual ledger holds' },
-  { to: '/dashboard/messages', icon: MessageSquare, label: 'Messages', hint: 'Verified peer chat' },
-  { to: '/dashboard/reviews', icon: Star, label: 'Reviews', hint: 'Ratings & reputation' },
+  { to: '/dashboard/listings/new', icon: PlusCircle, label: 'Add Item', color: 'obsidian' },
+  { to: '/dashboard/services/new', icon: Briefcase, label: 'Post Skill', color: 'charcoal' },
+  { to: '/dashboard/bookings', icon: CalendarCheck, label: 'Bookings', color: 'graphite' },
+  { to: '/dashboard/deposits', icon: Shield, label: 'Deposits', color: 'slate' },
+  { to: '/dashboard/messages', icon: MessageSquare, label: 'Messages', color: 'obsidian' },
+  { to: '/dashboard/reviews', icon: Star, label: 'Reviews', color: 'charcoal' },
 ];
 
 function extractCount(query, listKey) {
@@ -246,8 +247,8 @@ export function Dashboard() {
         ))}
       </section>
 
-      {/* Quick Campus Actions (Clean Monochrome Outline Icons) */}
-      <section className="cx-surface min-w-0 p-5 sm:p-6">
+      {/* Quick Campus Actions (Monochrome GlassIcons) */}
+      <section className="cx-surface min-w-0 overflow-x-clip p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-4">
           <div className="min-w-0">
             <h2 className="font-title text-lg font-bold text-on-surface">Quick Campus Actions</h2>
@@ -271,20 +272,36 @@ export function Dashboard() {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {QUICK_ACTIONS.map(({ to, icon: ActionIcon, label, hint }) => (
-            <Link
-              key={label}
-              to={to}
-              className="group flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-outline bg-background p-3.5 text-center transition-colors duration-state-change hover:border-primary/40 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-outline bg-surface text-primary transition-colors group-hover:bg-primary group-hover:text-on-primary">
-                <ActionIcon className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <span className="text-xs font-bold text-on-surface">{label}</span>
-              <span className="text-[11px] text-secondary-text">{hint}</span>
-            </Link>
-          ))}
+        <div className="mt-5">
+          <GlassIcons
+            linkComponent={Link}
+            items={QUICK_ACTIONS.map(({ to, icon: ActionIcon, label, color }) => ({
+              id: `student-action-${label.toLowerCase().replace(/\s+/g, '-')}`,
+              to,
+              icon: <ActionIcon aria-hidden="true" />,
+              color,
+              label,
+            }))}
+            size={72}
+            gap={40}
+            columns={6}
+            roundness={0.55}
+            refraction={0.75}
+            bevel={0.6}
+            dispersion={0}
+            frost={0.25}
+            shine={0.85}
+            tint="#e5e5e5"
+            tintOpacity={0.22}
+            iconColor="#ffffff"
+            plate="tilt"
+            tilt={22}
+            hover="lift"
+            parallax={1}
+            labels="always"
+            intro={false}
+            theme="light"
+          />
         </div>
       </section>
 

@@ -20,7 +20,7 @@ const THEMES = {
 };
 
 const HOVERS = ['lap', 'brighten', 'reveal', 'none'];
-const BLEED = 48;
+const BLEED = 24;
 const LAP = 0.9;
 const TAU = Math.PI * 2;
 const WHITE = [255, 255, 255];

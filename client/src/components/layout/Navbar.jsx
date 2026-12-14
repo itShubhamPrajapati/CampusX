@@ -101,7 +101,7 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-2.5 z-40 py-2">
+    <header className="sticky top-2.5 z-40 w-full min-w-0 py-2">
       <PageContainer>
         <div ref={mobileMenuRef} className="relative">
           <div className="flex min-w-0 items-center justify-between gap-2.5 rounded-full border border-outline bg-surface/85 px-2.5 py-1.5 shadow-card backdrop-blur-md md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 md:shadow-none md:backdrop-blur-none">

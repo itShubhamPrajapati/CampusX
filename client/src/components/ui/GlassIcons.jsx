@@ -419,6 +419,7 @@ const GlassIcons = ({
   labels = 'hover',
   intro = true,
   theme = 'dark',
+  linkComponent: LinkComponent,
   className = '',
   style
 }) => {
@@ -943,16 +944,20 @@ const GlassIcons = ({
       <canvas ref={canvasRef} className="glass-icons-canvas" aria-hidden="true" />
 
       {items.map((item, index) => {
-        const Tag = item.href ? 'a' : 'button';
+        const useRouterLink = Boolean(item.to && LinkComponent);
+        const Tag = useRouterLink ? LinkComponent : item.href ? 'a' : 'button';
+        const linkProps = useRouterLink
+          ? { to: item.to }
+          : item.href
+            ? { href: item.href, target: item.target, rel: item.target === '_blank' ? 'noreferrer' : undefined }
+            : { type: 'button' };
         return (
           <Tag
             key={item.id ?? index}
             className={`glass-icon${item.className ? ` ${item.className}` : ''}`}
             data-glass-icon=""
             aria-label={item.label}
-            {...(item.href
-              ? { href: item.href, target: item.target, rel: item.target === '_blank' ? 'noreferrer' : undefined }
-              : { type: 'button' })}
+            {...linkProps}
             onClick={item.onClick}
             onPointerEnter={event => {
               if (event.pointerType !== 'touch') engineRef.current?.hover(index, true);

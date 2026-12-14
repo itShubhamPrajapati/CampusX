@@ -10,7 +10,7 @@ export function AuthSplitShell({
   children,
 }) {
   return (
-    <div className="grid min-h-[calc(100vh-4rem)] grid-cols-1 lg:grid-cols-12">
+    <div className="grid min-h-[calc(100vh-4rem)] min-w-0 grid-cols-1 lg:grid-cols-12">
       {/* Stitch Dark Navy Left Panel */}
       <aside className="hidden flex-col justify-between bg-secondary p-8 text-on-secondary lg:col-span-5 lg:flex xl:p-12">
         <Link
@@ -72,8 +72,8 @@ export function AuthSplitShell({
       </aside>
 
       {/* Crisp Glass Form Surface */}
-      <div className="flex flex-col items-center justify-center bg-background bg-[radial-gradient(#d4d4d4_1px,transparent_1px)] px-4 py-10 [background-size:18px_18px] sm:px-8 lg:col-span-7 lg:py-12">
-        <AnimatedContent trigger="mount" distance={24} duration={0.55} className="w-full max-w-lg">
+      <div className="flex min-w-0 flex-col items-center justify-center overflow-x-clip bg-background bg-[radial-gradient(#d4d4d4_1px,transparent_1px)] px-4 py-10 [background-size:18px_18px] sm:px-8 lg:col-span-7 lg:py-12">
+        <AnimatedContent trigger="mount" distance={24} duration={0.55} className="w-full min-w-0 max-w-lg">
           {children}
         </AnimatedContent>
       </div>

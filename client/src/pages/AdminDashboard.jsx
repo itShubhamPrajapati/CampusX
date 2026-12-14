@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ScrollText,
   Settings,
+  ShieldAlert,
   TrendingUp,
   UserCheck,
   Users,
@@ -22,6 +23,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
+import GlassIcons from '../components/ui/GlassIcons.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { authApi } from '../features/auth/authApi.js';
@@ -135,29 +137,85 @@ export function AdminDashboard() {
         </Button>
       </div>
 
-      {/* Quick Admin Modules */}
-      <div className="flex flex-wrap gap-2">
-        <Button as={Link} to="/admin/analytics" size="sm" variant="primary">
-          <BarChart3 className="h-4 w-4" aria-hidden="true" />
-          Analytics & Charts
-        </Button>
-        <Button as={Link} to="/admin/marketplace" size="sm" variant="outline">
-          <TrendingUp className="h-4 w-4" aria-hidden="true" />
-          Marketplace Trends
-        </Button>
-        <Button as={Link} to="/admin/users" size="sm" variant="outline">
-          <Users className="h-4 w-4" aria-hidden="true" />
-          Manage Students
-        </Button>
-        <Button as={Link} to="/admin/audit-logs" size="sm" variant="outline">
-          <ScrollText className="h-4 w-4" aria-hidden="true" />
-          Audit Logs
-        </Button>
-        <Button as={Link} to="/admin/settings" size="sm" variant="outline">
-          <Settings className="h-4 w-4" aria-hidden="true" />
-          Platform Settings
-        </Button>
-      </div>
+      {/* Quick Campus Actions (Admin Modules) */}
+      <section className="cx-surface min-w-0 overflow-x-clip p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-4">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-bold text-on-surface">Quick Campus Actions</h2>
+            <p className="mt-1 text-xs text-secondary-text">
+              Jump straight to college analytics, student directory, disputes, and governance settings.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4">
+          <GlassIcons
+            linkComponent={Link}
+            items={[
+              {
+                id: 'admin-analytics',
+                to: '/admin/analytics',
+                icon: <BarChart3 aria-hidden="true" />,
+                color: 'obsidian',
+                label: 'Analytics',
+              },
+              {
+                id: 'admin-marketplace',
+                to: '/admin/marketplace',
+                icon: <TrendingUp aria-hidden="true" />,
+                color: 'charcoal',
+                label: 'Trends',
+              },
+              {
+                id: 'admin-users',
+                to: '/admin/users',
+                icon: <Users aria-hidden="true" />,
+                color: 'graphite',
+                label: 'Students',
+              },
+              {
+                id: 'admin-disputes',
+                to: '/admin/disputes',
+                icon: <ShieldAlert aria-hidden="true" />,
+                color: 'slate',
+                label: 'Disputes',
+              },
+              {
+                id: 'admin-audit-logs',
+                to: '/admin/audit-logs',
+                icon: <ScrollText aria-hidden="true" />,
+                color: 'obsidian',
+                label: 'Audit Logs',
+              },
+              {
+                id: 'admin-settings',
+                to: '/admin/settings',
+                icon: <Settings aria-hidden="true" />,
+                color: 'charcoal',
+                label: 'Settings',
+              },
+            ]}
+            size={72}
+            gap={40}
+            columns={6}
+            roundness={0.55}
+            refraction={0.75}
+            bevel={0.6}
+            dispersion={0}
+            frost={0.25}
+            shine={0.85}
+            tint="#e5e5e5"
+            tintOpacity={0.22}
+            iconColor="#ffffff"
+            plate="tilt"
+            tilt={22}
+            hover="lift"
+            parallax={1}
+            labels="always"
+            intro={false}
+            theme="light"
+          />
+        </div>
+      </section>
 
       {/* Live Overview KPIs */}
       {overviewQuery.isLoading ? (

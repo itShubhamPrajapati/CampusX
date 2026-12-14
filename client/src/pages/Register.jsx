@@ -7,9 +7,9 @@ import toast from 'react-hot-toast';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthSplitShell } from '../components/auth/AuthSplitShell.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
-import { Button } from '../components/ui/Button.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
 import { Input } from '../components/ui/Input.jsx';
+import StarBorder from '../components/ui/StarBorder.jsx';
 import { authApi } from '../features/auth/authApi.js';
 import { registerSchema } from '../features/auth/authSchemas.js';
 import { useAuth } from '../hooks/useAuth.js';
@@ -213,9 +213,24 @@ export function Register() {
             )}
           </div>
 
-          <Button type="submit" className="w-full" isLoading={isSubmitting}>
-            Create Student Account
-          </Button>
+          <StarBorder
+            type="submit"
+            disabled={isSubmitting}
+            theme="dark"
+            color="#ffffff"
+            trailColor="#a3a3a3"
+            backgroundColor="#000000"
+            textColor="#ffffff"
+            borderColor="rgba(255, 255, 255, 0.22)"
+            radius={10}
+            duration={4}
+            glow={0.45}
+            hover="lap"
+            className="w-full text-sm font-semibold shadow-card"
+            style={{ padding: '0.75rem 1.5rem' }}
+          >
+            {isSubmitting ? 'Creating Student Account...' : 'Create Student Account'}
+          </StarBorder>
         </form>
 
         <p className="mt-6 text-center text-sm text-secondary-text">

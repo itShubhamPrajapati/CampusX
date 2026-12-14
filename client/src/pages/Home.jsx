@@ -21,7 +21,10 @@ import { PageContainer } from '../components/layout/PageContainer.jsx';
 import AnimatedContent from '../components/ui/AnimatedContent.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
+import GlassIcons from '../components/ui/GlassIcons.jsx';
 import { Input } from '../components/ui/Input.jsx';
+import ShinyText from '../components/ui/ShinyText.jsx';
+import StarBorder from '../components/ui/StarBorder.jsx';
 import Stepper, { Step } from '../components/ui/Stepper.jsx';
 
 const RENTAL_HIGHLIGHTS = [
@@ -77,25 +80,30 @@ export function Home() {
   }
 
   return (
-    <div className="bg-background">
+    <div className="w-full min-w-0 bg-background">
       {/* Stitch Hero Section (2-col on lg, clean single stack on mobile) */}
-      <section className="border-b border-outline bg-surface py-12 lg:py-16">
+      <section className="overflow-x-clip border-b border-outline bg-surface py-8 sm:py-12 lg:py-16">
         <PageContainer>
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+          <div className="grid min-w-0 grid-cols-1 items-center gap-8 sm:gap-10 lg:grid-cols-12">
             <AnimatedContent
               trigger="mount"
               distance={28}
               duration={0.6}
               stagger={0.07}
-              className="flex flex-col gap-5 lg:col-span-6"
+              className="flex min-w-0 flex-col gap-5 lg:col-span-6"
             >
-              <Badge variant="indigo" className="w-fit">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                College-Exclusive Peer Marketplace
-              </Badge>
-
-              <h1 className="font-display text-3xl font-bold tracking-tight text-on-surface sm:text-5xl">
-                Campus<span className="text-primary">X</span> — Rent. Share. Earn. Connect.
+              <h1 className="font-display text-[1.875rem] font-bold leading-[1.15] tracking-tight text-on-surface sm:text-5xl sm:leading-[1.1]">
+                <ShinyText
+                  text="CampusX"
+                  color="#000000"
+                  shineColor="#ffffff"
+                  speed={2.2}
+                  delay={0.8}
+                  shineWidth={38}
+                  softness={0.8}
+                  trigger="loop"
+                />{' '}
+                — Rent. Share. Earn. Connect.
               </h1>
 
               <p className="max-w-xl text-base leading-relaxed text-secondary-text sm:text-lg">
@@ -106,7 +114,7 @@ export function Home() {
               {/* Stitch Interactive Split Search Bar */}
               <form
                 onSubmit={handleSearchSubmit}
-                className="rounded-xl border border-outline bg-surface/90 p-2.5 shadow-card backdrop-blur-md"
+                className="min-w-0 rounded-xl border border-outline bg-surface/90 p-2.5 shadow-card backdrop-blur-md"
               >
                 <div className="mb-2 flex flex-wrap gap-1.5 border-b border-outline pb-2">
                   <button
@@ -134,7 +142,7 @@ export function Home() {
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <Input
                       icon={Search}
                       value={searchQuery}
@@ -147,19 +155,33 @@ export function Home() {
                       aria-label="Search CampusX marketplace"
                     />
                   </div>
-                  <Button type="submit" size="md" className="sm:px-6">
+                  <Button type="submit" size="md" className="w-full sm:w-auto sm:px-6">
                     Explore
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </div>
               </form>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <Button as={Link} to="/register" variant="primary" size="lg">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <StarBorder
+                  as={Link}
+                  to="/register"
+                  theme="dark"
+                  color="#ffffff"
+                  trailColor="#a3a3a3"
+                  backgroundColor="#000000"
+                  textColor="#ffffff"
+                  borderColor="rgba(255, 255, 255, 0.22)"
+                  radius={10}
+                  duration={4}
+                  glow={0.45}
+                  hover="lap"
+                  className="w-full justify-center text-sm font-semibold shadow-card transition-transform active:scale-[0.99] sm:w-auto"
+                >
                   Create Student Account
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-                <Button as={Link} to="/dashboard" variant="outline" size="lg">
+                </StarBorder>
+                <Button as={Link} to="/dashboard" variant="outline" size="lg" className="w-full justify-center sm:w-auto">
                   View Student Dashboard
                 </Button>
               </div>
@@ -232,7 +254,7 @@ export function Home() {
       </section>
 
       {/* Monochrome Ecosystem Navigation Dock */}
-      <section className="border-b border-outline bg-background py-10">
+      <section className="overflow-x-clip border-b border-outline bg-background py-10">
         <PageContainer>
           <div className="mb-6 flex flex-col items-center text-center">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-secondary-text">
@@ -242,27 +264,73 @@ export function Home() {
               Everything Verified Peers Need in One Workspace
             </h2>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {[
-              { to: '/rentals', icon: Package, label: 'Rentals', sub: 'Academic gear' },
-              { to: '/services', icon: Briefcase, label: 'Services', sub: 'Student skills' },
-              { to: '/dashboard/bookings', icon: CalendarCheck, label: 'Bookings', sub: 'Date slots' },
-              { to: '/dashboard/bookings', icon: QrCode, label: 'QR Handover', sub: 'Pickup & return' },
-              { to: '/dashboard/deposits', icon: Shield, label: 'Deposit Ledger', sub: 'Virtual holds' },
-              { to: '/dashboard/messages', icon: MessageSquare, label: 'Campus Chat', sub: 'Verified peers' },
-            ].map(({ to, icon: ModIcon, label, sub }) => (
-              <Link
-                key={label}
-                to={to}
-                className="group flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-outline bg-surface p-3.5 text-center shadow-card transition-all duration-state-change hover:-translate-y-0.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-outline bg-primary-container text-primary transition-colors group-hover:bg-primary group-hover:text-on-primary">
-                  <ModIcon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <span className="text-xs font-bold text-on-surface">{label}</span>
-                <span className="text-[11px] text-secondary-text">{sub}</span>
-              </Link>
-            ))}
+          <div className="mt-2">
+            <GlassIcons
+              linkComponent={Link}
+              items={[
+                {
+                  id: 'platform-rentals',
+                  to: '/rentals',
+                  icon: <Package aria-hidden="true" />,
+                  color: 'obsidian',
+                  label: 'Rentals',
+                },
+                {
+                  id: 'platform-services',
+                  to: '/services',
+                  icon: <Briefcase aria-hidden="true" />,
+                  color: 'charcoal',
+                  label: 'Services',
+                },
+                {
+                  id: 'platform-bookings',
+                  to: '/dashboard/bookings',
+                  icon: <CalendarCheck aria-hidden="true" />,
+                  color: 'graphite',
+                  label: 'Bookings',
+                },
+                {
+                  id: 'platform-handover',
+                  to: '/dashboard/bookings',
+                  icon: <QrCode aria-hidden="true" />,
+                  color: 'slate',
+                  label: 'QR Handover',
+                },
+                {
+                  id: 'platform-deposits',
+                  to: '/dashboard/deposits',
+                  icon: <Shield aria-hidden="true" />,
+                  color: 'obsidian',
+                  label: 'Deposit Ledger',
+                },
+                {
+                  id: 'platform-chat',
+                  to: '/dashboard/messages',
+                  icon: <MessageSquare aria-hidden="true" />,
+                  color: 'charcoal',
+                  label: 'Campus Chat',
+                },
+              ]}
+              size={74}
+              gap={44}
+              columns={6}
+              roundness={0.55}
+              refraction={0.75}
+              bevel={0.6}
+              dispersion={0}
+              frost={0.25}
+              shine={0.85}
+              tint="#e5e5e5"
+              tintOpacity={0.22}
+              iconColor="#ffffff"
+              plate="tilt"
+              tilt={24}
+              hover="lift"
+              parallax={1}
+              labels="always"
+              intro
+              theme="light"
+            />
           </div>
         </PageContainer>
       </section>
@@ -270,9 +338,9 @@ export function Home() {
       {/* Dual Marketplace Introduction */}
       <section className="py-12 sm:py-16">
         <PageContainer>
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid min-w-0 gap-6 lg:grid-cols-2">
             {/* Rental Marketplace Card */}
-            <div className="flex flex-col justify-between rounded-xl border border-outline bg-surface p-6 shadow-card sm:p-8">
+            <div className="flex min-w-0 flex-col justify-between rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-8">
               <div>
                 <div className="flex items-center justify-between">
                   <Badge variant="indigo">Peer-to-Peer Rentals</Badge>
@@ -313,7 +381,7 @@ export function Home() {
             </div>
 
             {/* Micro-Service Marketplace Card */}
-            <div className="flex flex-col justify-between rounded-xl border border-outline bg-surface p-6 shadow-card sm:p-8">
+            <div className="flex min-w-0 flex-col justify-between rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-8">
               <div>
                 <div className="flex items-center justify-between">
                   <Badge variant="success">Student Micro-Services</Badge>
@@ -357,7 +425,7 @@ export function Home() {
       </section>
 
       {/* How It Works */}
-      <section id="how-it-works" className="border-y border-outline bg-surface py-12 sm:py-16">
+      <section id="how-it-works" className="overflow-x-clip border-y border-outline bg-surface py-12 sm:py-16">
         <PageContainer>
           <div className="mx-auto max-w-2xl text-center">
             <Badge variant="neutral">Workflow</Badge>
@@ -369,7 +437,7 @@ export function Home() {
             </p>
           </div>
 
-          <div className="mx-auto mt-10 flex justify-center">
+          <div className="mx-auto mt-8 flex w-full min-w-0 justify-center sm:mt-10">
             <Stepper
               step={walkthroughStep}
               onStepChange={setWalkthroughStep}
@@ -394,10 +462,25 @@ export function Home() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                    <Button as={Link} to="/register" size="sm">
+                    <StarBorder
+                      as={Link}
+                      to="/register"
+                      theme="dark"
+                      color="#ffffff"
+                      trailColor="#a3a3a3"
+                      backgroundColor="#000000"
+                      textColor="#ffffff"
+                      borderColor="rgba(255, 255, 255, 0.22)"
+                      radius={10}
+                      duration={4}
+                      glow={0.45}
+                      hover="lap"
+                      className="text-xs font-semibold shadow-card"
+                      style={{ padding: '0.625rem 1.125rem' }}
+                    >
                       Create Student Account
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Button>
+                    </StarBorder>
                     <Button as={Link} to="/rentals" variant="outline" size="sm">
                       Browse Rentals
                     </Button>
@@ -447,16 +530,16 @@ export function Home() {
       </section>
 
       {/* Trust, Verification & Safety Pillars */}
-      <section id="trust-safety" className="py-12 sm:py-16">
+      <section id="trust-safety" className="overflow-x-clip py-12 sm:py-16">
         <PageContainer>
           <AnimatedContent
             trigger="scroll"
             distance={36}
             duration={0.6}
             stagger={0.08}
-            className="grid gap-6 lg:grid-cols-3"
+            className="grid min-w-0 gap-6 lg:grid-cols-3"
           >
-            <div className="rounded-xl border border-outline bg-surface p-6 shadow-card transition-colors hover:border-primary/35">
+            <div className="min-w-0 rounded-xl border border-outline bg-surface p-6 shadow-card transition-colors hover:border-primary/35">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-outline bg-primary-container text-on-primary-container">
                 <Users className="h-5 w-5" aria-hidden="true" />
               </div>
@@ -469,7 +552,7 @@ export function Home() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-outline bg-surface p-6 shadow-card transition-colors hover:border-primary/35">
+            <div className="min-w-0 rounded-xl border border-outline bg-surface p-6 shadow-card transition-colors hover:border-primary/35">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-outline bg-warning-container text-on-warning-container">
                 <Wallet className="h-5 w-5" aria-hidden="true" />
               </div>
@@ -482,7 +565,7 @@ export function Home() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-outline bg-surface p-6 shadow-card transition-colors hover:border-primary/35">
+            <div className="min-w-0 rounded-xl border border-outline bg-surface p-6 shadow-card transition-colors hover:border-primary/35">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-outline bg-success-container text-on-success-container">
                 <QrCode className="h-5 w-5" aria-hidden="true" />
               </div>
