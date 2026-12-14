@@ -24,6 +24,16 @@ export class ErrorBoundary extends Component {
     }
   }
 
+  componentDidUpdate(prevProps) {
+    if (
+      this.state.hasError &&
+      this.props.resetKey !== undefined &&
+      this.props.resetKey !== prevProps.resetKey
+    ) {
+      this.setState({ hasError: false, errorMessage: '' });
+    }
+  }
+
   handleReset = () => {
     this.setState({ hasError: false, errorMessage: '' });
   };
@@ -33,7 +43,11 @@ export class ErrorBoundary extends Component {
       return (
         <div
           role="alert"
-          className="flex min-h-screen items-center justify-center bg-background px-4 py-12"
+          className={
+            this.props.inline
+              ? 'flex min-h-[50vh] items-center justify-center px-4 py-10'
+              : 'flex min-h-screen items-center justify-center bg-background px-4 py-12'
+          }
         >
           <div className="cx-glass w-full max-w-md rounded-2xl p-6 text-center shadow-card sm:p-8">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-outline bg-background text-primary">

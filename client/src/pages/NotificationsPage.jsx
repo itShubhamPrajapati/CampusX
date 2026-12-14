@@ -38,17 +38,17 @@ export function NotificationsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-neutral-900">Notifications</h1>
-          <p className="mt-1 text-sm text-neutral-600">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-on-surface">Notifications</h1>
+          <p className="mt-1 text-sm text-secondary-text">
             Real-time and persistent updates for rentals, payments, QR handovers, messages, and
             reviews.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={unreadOnly ? 'primary' : 'outline'}
             size="sm"
@@ -82,37 +82,37 @@ export function NotificationsPage() {
           onRetry={() => query.refetch()}
         />
       ) : notifications.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-neutral-200 bg-white p-12 text-center">
-          <Bell className="mx-auto h-10 w-10 text-neutral-300" aria-hidden="true" />
-          <p className="mt-3 text-sm font-semibold text-neutral-800">
+        <div className="cx-surface border-dashed p-12 text-center">
+          <Bell className="mx-auto h-10 w-10 text-outline-variant" aria-hidden="true" />
+          <p className="mt-3 text-sm font-semibold text-on-surface">
             {unreadOnly ? 'No unread notifications' : 'No notifications yet'}
           </p>
-          <p className="mt-1 text-xs text-neutral-500">
+          <p className="mt-1 text-xs text-secondary-text">
             Activity across your rentals, services, and messages will appear here.
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+        <div className="cx-surface divide-y divide-outline overflow-hidden">
           {notifications.map((notif) => (
             <div
               key={notif.id}
               className={[
                 'flex flex-wrap items-start justify-between gap-4 px-5 py-4 transition-colors',
-                notif.isRead ? 'bg-white' : 'bg-brand-50/35',
+                notif.isRead ? 'bg-surface' : 'bg-primary-container',
               ].join(' ')}
             >
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={notif.isRead ? 'neutral' : 'info'}>{notif.type}</Badge>
                   {!notif.isRead && (
-                    <span className="text-[11px] font-bold uppercase text-brand-700">New</span>
+                    <span className="text-[11px] font-bold uppercase text-primary">New</span>
                   )}
-                  <span className="text-xs text-neutral-400">
+                  <span className="text-xs tabular-nums text-secondary-text">
                     {formatISTTimestamp(notif.createdAt)}
                   </span>
                 </div>
-                <p className="text-sm font-bold text-neutral-900">{notif.title}</p>
-                <p className="text-sm text-neutral-600">{notif.message}</p>
+                <p className="text-sm font-bold text-on-surface">{notif.title}</p>
+                <p className="text-sm text-secondary-text">{notif.message}</p>
               </div>
 
               <div className="flex items-center gap-2">

@@ -88,18 +88,18 @@ export function AdminModeration() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold text-neutral-900">
-          Trust & Safety Moderation
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface p-5 sm:p-6">
+        <h1 className="font-display text-2xl font-extrabold text-on-surface">
+          Trust &amp; Safety Moderation
         </h1>
-        <p className="mt-1 text-sm text-neutral-600">
+        <p className="mt-1 text-sm text-secondary-text">
           College-scoped moderation queue for reported students, chat messages, and reviews.
         </p>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
+      <div className="cx-surface flex flex-wrap items-center gap-3 p-4">
         <div className="flex items-center gap-2">
           <label htmlFor="mod-status" className="text-xs font-semibold text-neutral-600">
             Status:

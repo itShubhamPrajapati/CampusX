@@ -13,6 +13,7 @@ import { formatISTTimestamp } from '../../utils/formatters.js';
 export function NotificationBell({ popoverClassName = 'right-0' } = {}) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
   const navigate = useNavigate();
 
   const unreadQuery = useUnreadNotificationsCountQuery();
@@ -29,10 +30,20 @@ export function NotificationBell({ popoverClassName = 'right-0' } = {}) {
         setOpen(false);
       }
     }
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
     if (open) {
       document.addEventListener('mousedown', handleOutsideClick);
+      document.addEventListener('keydown', handleKeyDown);
     }
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [open]);
 
   async function handleItemClick(notif) {
@@ -50,10 +61,12 @@ export function NotificationBell({ popoverClassName = 'right-0' } = {}) {
   return (
     <div className="relative" ref={containerRef}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Open notifications"
         aria-expanded={open}
+        aria-haspopup="true"
         className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-outline bg-surface text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
@@ -102,21 +115,21 @@ export function NotificationBell({ popoverClassName = 'right-0' } = {}) {
                   type="button"
                   onClick={() => handleItemClick(notif)}
                   className={[
-                    'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50',
-                    notif.isRead ? 'bg-white' : 'bg-brand-50/40',
+                    'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-background',
+                    notif.isRead ? 'bg-surface' : 'bg-primary-container',
                   ].join(' ')}
                 >
                   <span
                     className={[
                       'mt-1.5 h-2 w-2 shrink-0 rounded-full',
-                      notif.isRead ? 'bg-neutral-300' : 'bg-brand-600',
+                      notif.isRead ? 'bg-outline-variant' : 'bg-primary',
                     ].join(' ')}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-xs font-semibold text-neutral-900">{notif.title}</p>
+                      <p className="truncate text-xs font-semibold text-on-surface">{notif.title}</p>
                       {notif.isRead && (
-                        <Check className="h-3 w-3 shrink-0 text-neutral-400" aria-hidden="true" />
+                        <Check className="h-3 w-3 shrink-0 text-secondary-text" aria-hidden="true" />
                       )}
                     </div>
                     <p className="mt-0.5 line-clamp-2 text-xs text-neutral-600">{notif.message}</p>

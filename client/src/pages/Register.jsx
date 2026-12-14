@@ -9,7 +9,6 @@ import { AuthSplitShell } from '../components/auth/AuthSplitShell.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
-import GlassSurface from '../components/ui/GlassSurface.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { authApi } from '../features/auth/authApi.js';
 import { registerSchema } from '../features/auth/authSchemas.js';
@@ -80,19 +79,7 @@ export function Register() {
           Sign in
         </Link>
       </div>
-      <GlassSurface
-        width="100%"
-        height="auto"
-        borderRadius={16}
-        refraction={false}
-        backgroundOpacity={0.82}
-        saturation={0}
-        redOffset={0}
-        greenOffset={0}
-        blueOffset={0}
-        className="border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
-      >
-        <div className="p-6 sm:p-8">
+      <div className="cx-glass rounded-2xl p-6 shadow-elevated sm:p-8">
           <Badge variant="indigo">Student Registration</Badge>
         <h1 className="mt-3 font-headline text-2xl font-bold text-on-surface">
           Create Your CampusX Account
@@ -182,10 +169,10 @@ export function Register() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                  className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-secondary-text transition-colors hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>
             </FormField>
@@ -237,8 +224,7 @@ export function Register() {
             Sign in
           </Link>
         </p>
-        </div>
-      </GlassSurface>
+      </div>
     </AuthSplitShell>
   );
 }

@@ -19,11 +19,11 @@ export function MyDisputes() {
   const meta = disputesQuery.data?.meta;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-card sm:flex-row sm:items-center">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-neutral-900">Rental Disputes</h2>
-          <p className="mt-1 text-sm text-neutral-600">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold text-on-surface">Rental Disputes</h1>
+          <p className="mt-1 text-sm text-secondary-text">
             Review active or resolved disputes, respond with private evidence, and track admin
             deposit rulings.
           </p>
@@ -36,7 +36,7 @@ export function MyDisputes() {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm text-neutral-800"
+          className="min-h-[40px] w-full rounded-lg border border-outline bg-surface px-3.5 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 sm:w-auto"
         >
           <option value="ALL">All Disputes</option>
           <option value="OPEN">Open</option>

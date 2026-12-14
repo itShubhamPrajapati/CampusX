@@ -214,7 +214,7 @@ export function EditRentalListing() {
             Back to My Listings
           </Button>
           <div className="flex items-center gap-2.5">
-            <h2 className="font-display text-2xl font-bold text-neutral-900">Edit Rental Listing</h2>
+            <h1 className="font-display text-2xl font-bold text-on-surface">Edit Rental Listing</h1>
             <RentalStatusBadge status={item.status} />
           </div>
         </div>

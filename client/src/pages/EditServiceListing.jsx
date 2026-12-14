@@ -49,11 +49,11 @@ export function EditServiceListing() {
 
   if (service.status === 'ARCHIVED') {
     return (
-      <div className="mx-auto max-w-xl space-y-4 rounded-2xl border border-neutral-200 bg-white p-6 text-center shadow-card">
+      <div className="cx-surface mx-auto max-w-xl space-y-4 p-6 text-center">
         <ServiceStatusBadge status={service.status} />
-        <h2 className="font-display text-xl font-bold text-neutral-900">
+        <h1 className="font-display text-xl font-bold text-on-surface">
           Archived Service Cannot Be Edited
-        </h2>
+        </h1>
         <p className="text-xs text-neutral-600">
           Archived services remain preserved for historical service orders.
         </p>
@@ -142,6 +142,13 @@ export function EditServiceListing() {
             </Button>
           )}
         </div>
+      </div>
+
+      <div className="cx-surface p-5 sm:p-6">
+        <h1 className="font-display text-2xl font-bold text-on-surface">Edit Service Listing</h1>
+        <p className="mt-1 text-sm text-secondary-text">
+          Update service pricing, deliverables, turnaround time, and showcase media.
+        </p>
       </div>
 
       <ServiceForm

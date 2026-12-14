@@ -136,11 +136,11 @@ export function ServiceProviderProfile() {
 
         {profile && <ProviderProfileHeader profile={profile} />}
 
-        <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-card">
-          <h2 className="font-display text-lg font-bold text-neutral-900">
+        <div className="cx-surface min-w-0 p-5 sm:p-6">
+          <h1 className="font-display text-xl font-bold text-on-surface sm:text-2xl">
             {profile ? 'Edit Skills & Provider Bio' : 'Create Your Service Provider Profile'}
-          </h2>
-          <p className="mt-1 mb-5 text-xs text-neutral-600">
+          </h1>
+          <p className="mt-1 mb-5 text-xs text-secondary-text">
             Showcase your skills and bio to students in your college. You do not need a separate
             account to offer services.
           </p>

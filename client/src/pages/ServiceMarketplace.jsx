@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Briefcase, PlusCircle, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Briefcase, PlusCircle, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../components/layout/PageContainer.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
-import GlassSurface from '../components/ui/GlassSurface.jsx';
 import { SkeletonGrid } from '../components/ui/Skeleton.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { ServiceCategoryCard } from '../features/services/components/ServiceCategoryCard.jsx';
@@ -33,6 +32,14 @@ export function ServiceMarketplace() {
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [draftCategory, setDraftCategory] = useState('');
+  const [draftMinPriceRupees, setDraftMinPriceRupees] = useState('');
+  const [draftMaxPriceRupees, setDraftMaxPriceRupees] = useState('');
+  const [draftMaxDeliveryDays, setDraftMaxDeliveryDays] = useState('');
+
+  const filterTriggerRef = useRef(null);
+  const mobileDialogRef = useRef(null);
+  const mobileCloseBtnRef = useRef(null);
 
   const isVerifiedStudent =
     isAuthenticated &&
@@ -48,6 +55,72 @@ export function ServiceMarketplace() {
     }, 350);
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  useEffect(() => {
+    if (!mobileFiltersOpen) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      mobileCloseBtnRef.current?.focus();
+    }, 0);
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileFiltersOpen(false);
+        filterTriggerRef.current?.focus();
+        return;
+      }
+
+      if (event.key === 'Tab' && mobileDialogRef.current) {
+        const focusable = mobileDialogRef.current.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileFiltersOpen]);
+
+  function openMobileFilters() {
+    setDraftCategory(category);
+    setDraftMinPriceRupees(minPriceRupees);
+    setDraftMaxPriceRupees(maxPriceRupees);
+    setDraftMaxDeliveryDays(maxDeliveryDays);
+    setMobileFiltersOpen(true);
+  }
+
+  function closeMobileFilters() {
+    setMobileFiltersOpen(false);
+    filterTriggerRef.current?.focus();
+  }
+
+  function applyMobileFilters() {
+    setCategory(draftCategory);
+    setMinPriceRupees(draftMinPriceRupees);
+    setMaxPriceRupees(draftMaxPriceRupees);
+    setMaxDeliveryDays(draftMaxDeliveryDays);
+    setPage(1);
+    setMobileFiltersOpen(false);
+    filterTriggerRef.current?.focus();
+  }
 
   const minPricePaise = minPriceRupees !== '' ? serviceRupeesToPaise(minPriceRupees) : undefined;
   const maxPricePaise = maxPriceRupees !== '' ? serviceRupeesToPaise(maxPriceRupees) : undefined;
@@ -85,6 +158,7 @@ export function ServiceMarketplace() {
       maxDeliveryDays ||
       sort !== 'newest'
   );
+  const activeFilterCount = [category, minPriceRupees, maxPriceRupees, maxDeliveryDays].filter(Boolean).length;
 
   if (isInitializing) {
     return <Spinner fullHeight label="Checking campus services access..." />;
@@ -94,25 +168,14 @@ export function ServiceMarketplace() {
   const meta = servicesQuery.data?.meta;
 
   return (
-    <PageContainer className="cx-enter py-8 sm:py-10">
-      {/* Hero */}
-      <section>
-        <GlassSurface
-          width="100%"
-          height="auto"
-          borderRadius={12}
-          refraction={false}
-          backgroundOpacity={0.85}
-          saturation={0}
-          redOffset={0}
-          greenOffset={0}
-          blueOffset={0}
-          className="border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
-        >
-          <div className="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:flex-row lg:items-center">
-            <div className="max-w-2xl space-y-2.5">
-              <Badge variant="indigo">CampusX Skills & Micro-Services</Badge>
-              <h1 className="font-display text-3xl font-extrabold tracking-tight text-on-surface sm:text-4xl">
+    <>
+      <PageContainer className="cx-enter py-6 sm:py-10">
+        {/* Hero */}
+        <section className="rounded-xl border border-outline bg-surface p-5 shadow-card sm:p-8">
+          <div className="flex min-w-0 flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            <div className="min-w-0 max-w-2xl space-y-2.5">
+              <Badge variant="indigo">CampusX Skills &amp; Micro-Services</Badge>
+              <h1 className="font-display text-2xl font-extrabold tracking-tight text-on-surface sm:text-4xl">
                 Turn Your Campus Skills Into Opportunities.
               </h1>
               <p className="text-sm leading-relaxed text-secondary-text sm:text-base">
@@ -120,14 +183,14 @@ export function ServiceMarketplace() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2.5 sm:shrink-0">
               {isVerifiedStudent && (
                 <>
-                  <Button as={Link} to="/profile/services" variant="outline">
+                  <Button as={Link} to="/profile/services" variant="outline" className="w-full sm:w-auto">
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
                     Become a Service Provider
                   </Button>
-                  <Button as={Link} to="/dashboard/services/new" variant="primary">
+                  <Button as={Link} to="/dashboard/services/new" variant="primary" className="w-full sm:w-auto">
                     <PlusCircle className="h-4 w-4" aria-hidden="true" />
                     Post a Service
                   </Button>
@@ -135,8 +198,7 @@ export function ServiceMarketplace() {
               )}
             </div>
           </div>
-        </GlassSurface>
-      </section>
+        </section>
 
       {!isVerifiedStudent ? (
         <div className="mx-auto mt-10 max-w-2xl rounded-xl border border-outline bg-surface p-8 text-center shadow-card">
@@ -202,13 +264,31 @@ export function ServiceMarketplace() {
           </section>
 
           {/* Search & Sort Bar */}
-          <div className="flex flex-col gap-3 rounded-xl border border-outline bg-surface p-3.5 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-outline bg-surface/85 p-3 shadow-card backdrop-blur-md sm:flex-row sm:items-center sm:gap-3 sm:p-3.5">
             <ServiceSearchBar
               value={searchInput}
               onChange={(val) => setSearchInput(val)}
               onClear={() => setSearchInput('')}
             />
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center justify-between gap-2.5 sm:shrink-0">
+              <Button
+                ref={filterTriggerRef}
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={openMobileFilters}
+                aria-expanded={mobileFiltersOpen}
+                aria-controls="mobile-service-filters-sheet"
+                className="shrink-0 lg:hidden"
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                <span>Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold tabular-nums text-on-primary">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </Button>
               <ServiceSort
                 value={sort}
                 onChange={(val) => {
@@ -216,63 +296,12 @@ export function ServiceMarketplace() {
                   setPage(1);
                 }}
               />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setMobileFiltersOpen(true)}
-                className="lg:hidden"
-              >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                Filters
-              </Button>
             </div>
           </div>
 
-          {/* Mobile Filters Drawer */}
-          {mobileFiltersOpen && (
-            <div className="fixed inset-0 z-50 flex justify-end bg-secondary/40 backdrop-blur-[1px] lg:hidden">
-              <div className="h-full w-80 max-w-full overflow-y-auto border-l border-outline bg-surface p-5 shadow-modal">
-                <div className="mb-4 flex items-center justify-between border-b border-outline pb-2.5">
-                  <span className="font-display text-base font-bold text-on-surface">Filters</span>
-                  <button
-                    type="button"
-                    onClick={() => setMobileFiltersOpen(false)}
-                    className="rounded-lg p-1.5 text-secondary-text hover:bg-surface-variant"
-                    aria-label="Close filters"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-                <ServiceFilters
-                  category={category}
-                  minPriceRupees={minPriceRupees}
-                  maxPriceRupees={maxPriceRupees}
-                  maxDeliveryDays={maxDeliveryDays}
-                  onCategoryChange={(v) => {
-                    setCategory(v);
-                    setPage(1);
-                  }}
-                  onMinPriceChange={(v) => {
-                    setMinPriceRupees(v);
-                    setPage(1);
-                  }}
-                  onMaxPriceChange={(v) => {
-                    setMaxPriceRupees(v);
-                    setPage(1);
-                  }}
-                  onMaxDeliveryChange={(v) => {
-                    setMaxDeliveryDays(v);
-                    setPage(1);
-                  }}
-                  onReset={handleReset}
-                />
-              </div>
-            </div>
-          )}
-
           {/* Sidebar Filters + Active Listings */}
-          <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-            <aside className="hidden lg:block">
+          <div className="grid min-w-0 gap-6 lg:grid-cols-[260px_1fr]">
+            <aside className="hidden min-w-0 lg:block">
               <ServiceFilters
                 category={category}
                 minPriceRupees={minPriceRupees}
@@ -295,10 +324,11 @@ export function ServiceMarketplace() {
                   setPage(1);
                 }}
                 onReset={handleReset}
+                idPrefix="desktop"
               />
             </aside>
 
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 font-display text-lg font-bold text-on-surface">
                   <Briefcase className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -359,5 +389,92 @@ export function ServiceMarketplace() {
         </div>
       )}
     </PageContainer>
+
+    {/* Accessible Mobile Bottom Sheet Filter Drawer */}
+    {mobileFiltersOpen && (
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm lg:hidden"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            closeMobileFilters();
+          }
+        }}
+      >
+        <div
+          ref={mobileDialogRef}
+          id="mobile-service-filters-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter campus services"
+          className="flex max-h-[85vh] w-full flex-col rounded-t-2xl border-t border-outline bg-surface shadow-modal"
+        >
+          <div className="flex items-center justify-between border-b border-outline px-5 py-4">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span className="font-display text-base font-bold text-on-surface">
+                Filter Services
+              </span>
+            </div>
+            <button
+              ref={mobileCloseBtnRef}
+              type="button"
+              onClick={closeMobileFilters}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-outline text-secondary-text hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label="Close filters"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-5 py-4">
+            <ServiceFilters
+              embedded
+              idPrefix="mobile"
+              category={draftCategory}
+              minPriceRupees={draftMinPriceRupees}
+              maxPriceRupees={draftMaxPriceRupees}
+              maxDeliveryDays={draftMaxDeliveryDays}
+              onCategoryChange={setDraftCategory}
+              onMinPriceChange={setDraftMinPriceRupees}
+              onMaxPriceChange={setDraftMaxPriceRupees}
+              onMaxDeliveryChange={setDraftMaxDeliveryDays}
+              onReset={() => {
+                setDraftCategory('');
+                setDraftMinPriceRupees('');
+                setDraftMaxPriceRupees('');
+                setDraftMaxDeliveryDays('');
+              }}
+            />
+          </div>
+
+          <div className="flex items-center gap-3 border-t border-outline bg-surface px-5 py-3.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              className="flex-1"
+              onClick={() => {
+                handleReset();
+                setMobileFiltersOpen(false);
+                filterTriggerRef.current?.focus();
+              }}
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Clear All
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              className="flex-1"
+              onClick={applyMobileFilters}
+            >
+              Apply Filters
+            </Button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

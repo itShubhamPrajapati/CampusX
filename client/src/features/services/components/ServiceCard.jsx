@@ -12,7 +12,7 @@ export function ServiceCard({ service }) {
   const thumb = resolveMediaUrl(service.thumbnailUrl);
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-outline bg-surface/80 backdrop-blur-md transition-all duration-200 hover:border-primary/40 hover:shadow-card">
+    <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-outline bg-surface shadow-card transition-colors duration-200 hover:border-primary/40">
       <Link to={`/services/${service.id}`} className="relative block aspect-[16/10] overflow-hidden bg-background">
         {thumb ? (
           <img

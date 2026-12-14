@@ -35,13 +35,13 @@ export function AdminMarketplace() {
   const serviceData = serviceQuery.data?.data;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-neutral-900">
-            Marketplace Performance & Trending
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-on-surface">
+            Marketplace Performance &amp; Trending
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-secondary-text">
             Popularity rankings computed strictly from verified booking requests and service order
             completions.
           </p>

@@ -90,12 +90,12 @@ export function RentalDetail() {
         )}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className="grid min-w-0 gap-8 lg:grid-cols-12">
         {/* Left Column: Gallery, Description & Specifications */}
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           <RentalImageGallery images={item.images} title={item.title} />
 
-          <div className="rounded-xl border border-outline bg-surface/80 p-6 shadow-card backdrop-blur-md">
+          <div className="rounded-xl border border-outline bg-surface p-6 shadow-card">
             <h2 className="font-display text-lg font-bold text-on-surface">Item Description</h2>
             <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-on-surface/85">
               {item.description}
@@ -134,8 +134,8 @@ export function RentalDetail() {
         </div>
 
         {/* Right Column: Pricing, Duration, Pickup & Owner Summary */}
-        <div className="space-y-5 lg:col-span-5">
-          <div className="rounded-xl border border-outline bg-surface/80 p-6 shadow-card backdrop-blur-md">
+        <div className="min-w-0 space-y-5 lg:col-span-5">
+          <div className="rounded-xl border border-outline bg-surface p-6 shadow-card">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="indigo">
                 <Tag className="h-3 w-3" aria-hidden="true" />

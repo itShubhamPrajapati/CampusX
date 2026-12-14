@@ -242,9 +242,9 @@ export function BookingHandover() {
             <p className="break-all font-mono text-xs font-semibold text-primary">
               {booking.bookingNumber}
             </p>
-            <h2 className="break-words font-display text-xl font-bold text-on-surface sm:text-2xl">
+            <h1 className="break-words font-display text-xl font-bold text-on-surface sm:text-2xl">
               QR Handover &amp; Deposit Hub — {booking.item?.title || 'Rental Item'}
-            </h2>
+            </h1>
             <p className="text-xs tabular-nums text-secondary-text">
               Rental Window: {formatReadableDate(booking.startDate)} →{' '}
               {formatReadableDate(booking.endDate)} ({booking.timeZone})

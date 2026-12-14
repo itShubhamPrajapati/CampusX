@@ -119,19 +119,19 @@ export function AdminDashboard() {
 
   return (
     <div className="cx-enter space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-outline bg-surface p-6 sm:flex-row sm:items-center">
-        <div>
+      <div className="cx-surface flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0">
           <Badge variant="indigo">ADMIN / SUPER_ADMIN Console</Badge>
-          <h2 className="mt-2 font-display text-2xl font-bold text-on-surface">
-            CampusX Moderation & Governance
-          </h2>
+          <h1 className="mt-2 font-display text-2xl font-bold text-on-surface">
+            CampusX Moderation &amp; Governance
+          </h1>
           <p className="mt-1 text-sm text-secondary-text">
             Review student ID submissions, approve verified students, or reject with feedback.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={refreshAll}>
+        <Button variant="outline" size="sm" onClick={refreshAll} className="shrink-0">
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          Refresh Queue & Diagnostics
+          Refresh Queue &amp; Diagnostics
         </Button>
       </div>
 
@@ -193,13 +193,13 @@ export function AdminDashboard() {
       )}
 
       {/* Verification Queue */}
-      <div className="rounded-xl border border-outline bg-surface p-6">
+      <div className="cx-surface p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 border-b border-outline pb-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h3 className="font-display text-lg font-bold text-on-surface">
+            <h2 className="font-display text-lg font-bold text-on-surface">
               Student Verification Queue
-            </h3>
+            </h2>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -317,7 +317,7 @@ export function AdminDashboard() {
                   {rejectingStudentId === item.id && (
                     <form
                       onSubmit={rejectForm.handleSubmit(handleRejectSubmit)}
-                      className="mt-4 space-y-3 rounded-xl border border-neutral-200 bg-white p-4"
+                      className="mt-4 space-y-3 rounded-xl border border-outline bg-surface p-4"
                       noValidate
                     >
                       <FormField
@@ -435,7 +435,7 @@ export function AdminDashboard() {
                       'Database is currently unconfigured or disconnected.'}
                 </span>
               </div>
-              <pre className="overflow-x-auto rounded-xl bg-neutral-900 p-4 text-xs text-neutral-100">
+              <pre className="overflow-x-auto rounded-xl bg-secondary p-4 text-xs text-on-secondary">
                 {JSON.stringify(readiness.data?.payload ?? {}, null, 2)}
               </pre>
             </div>

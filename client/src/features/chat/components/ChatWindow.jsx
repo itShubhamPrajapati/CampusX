@@ -195,17 +195,17 @@ export function ChatWindow({ conversationId, onBack }) {
         : null;
 
   return (
-    <div className="flex h-[560px] flex-col">
+    <div className="flex h-[clamp(420px,calc(100dvh-14.5rem),640px)] min-w-0 flex-col">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline bg-surface px-4 py-3 sm:px-5 sm:py-3.5">
-        <div className="min-w-0">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-outline bg-surface px-4 py-3 sm:px-5 sm:py-3.5">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             {onBack && (
               <button
                 type="button"
                 onClick={onBack}
                 aria-label="Back to Inbox"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-outline text-secondary-text hover:bg-background lg:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-outline text-secondary-text transition-colors hover:bg-background hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -269,11 +269,11 @@ export function ChatWindow({ conversationId, onBack }) {
                   targetLabel: peer.fullName,
                 })
               }
-              className="rounded-lg border border-outline p-1.5 text-secondary-text hover:bg-error-container hover:text-error"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-outline text-secondary-text transition-colors hover:bg-error-container hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               title="Report user"
               aria-label="Report user"
             >
-              <Flag className="h-3.5 w-3.5" />
+              <Flag className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -308,7 +308,7 @@ export function ChatWindow({ conversationId, onBack }) {
                       }
                       aria-label="Report message"
                       title="Report message"
-                      className="mb-1 rounded p-1 text-outline-variant opacity-0 transition-opacity hover:bg-error-container hover:text-error group-hover:opacity-100"
+                      className="mb-1 rounded p-1 text-outline-variant opacity-0 transition-opacity hover:bg-error-container hover:text-error focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group-hover:opacity-100"
                     >
                       <Flag className="h-3 w-3" />
                     </button>

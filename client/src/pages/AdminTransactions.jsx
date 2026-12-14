@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Eye, Receipt, RotateCcw, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { Modal } from '../components/ui/Modal.jsx';
+import { Select } from '../components/ui/Select.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
+import { Textarea } from '../components/ui/Textarea.jsx';
 import { useAdminTransactionsQuery } from '../features/admin/adminHooks.js';
 import { AdminCollegeSelect } from '../features/admin/components/AdminCollegeSelect.jsx';
 import { CsvExportButton } from '../features/admin/components/CsvExportButton.jsx';
@@ -68,18 +72,6 @@ export function AdminTransactions() {
 
   const refundMutation = useCreatePaymentRefundMutation();
 
-  useEffect(() => {
-    if (!refundTarget && !inspectRow) return undefined;
-    function onKeyDown(e) {
-      if (e.key === 'Escape') {
-        setRefundTarget(null);
-        setInspectRow(null);
-      }
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [refundTarget, inspectRow]);
-
   const txQuery = useAdminTransactionsQuery({
     tab,
     ...(tab === 'payments' ? { provider: providerFilter } : {}),
@@ -136,12 +128,12 @@ export function AdminTransactions() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-neutral-900">
+      <div className="cx-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-on-surface">
             Transaction &amp; Dispute Oversight
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-secondary-text">
             Administrative oversight of bookings, service orders, Mock Demo &amp; Razorpay Test
             Mode payments, refunds, and virtual deposit ledger holds.
           </p>
@@ -161,13 +153,13 @@ export function AdminTransactions() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900">
+      <div className="rounded-xl border border-outline bg-surface-container-low px-4 py-3 text-xs font-medium text-on-surface">
         {data?.disclaimer ||
           'CAMPUSX DEMO PAYMENT SYSTEM — Simulated academic transactions only. Analytics and oversight views are strictly read-only.'}
       </div>
 
       {/* Tabs & Filters */}
-      <div className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4">
+      <div className="cx-surface space-y-3 p-4">
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
             <button
@@ -180,10 +172,10 @@ export function AdminTransactions() {
                 setPage(1);
               }}
               className={[
-                'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+                'min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                 tab === t.key
-                  ? 'bg-brand-700 text-white'
-                  : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200',
+                  ? 'bg-primary text-on-primary shadow-card'
+                  : 'border border-outline bg-background text-secondary-text hover:bg-surface-container-low hover:text-on-surface',
               ].join(' ')}
             >
               {t.label}
@@ -191,7 +183,7 @@ export function AdminTransactions() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-3">
+        <div className="flex flex-wrap items-center gap-3 border-t border-outline pt-3">
           <input
             type="search"
             aria-label="Search reference"
@@ -496,34 +488,34 @@ export function AdminTransactions() {
         </div>
       )}
 
-      {refundTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="refund-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/50 p-4"
-        >
-          <form
-            onSubmit={submitRefund}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-xl"
-          >
-            <h2 id="refund-modal-title" className="font-display text-lg font-bold text-neutral-900">
-              Issue Razorpay Test Mode Refund
-            </h2>
-            <p className="text-xs text-neutral-600">
-              Payment: <span className="font-mono font-semibold">{refundTarget.providerPaymentId}</span>{' '}
+      <Modal
+        isOpen={Boolean(refundTarget)}
+        onClose={() => setRefundTarget(null)}
+        title="Issue Razorpay Test Mode Refund"
+        maxWidthClass="max-w-md"
+      >
+        {refundTarget && (
+          <form onSubmit={submitRefund} className="space-y-4">
+            <p className="text-xs tabular-nums text-secondary-text">
+              Payment:{' '}
+              <span className="font-mono font-semibold text-on-surface">
+                {refundTarget.providerPaymentId}
+              </span>{' '}
               • Max refundable:{' '}
-              <strong>
+              <strong className="text-on-surface">
                 {formatPaiseToINR(
                   (refundTarget.totalPayablePaise || 0) - (refundTarget.refundedAmountPaise || 0)
                 )}
               </strong>
             </p>
             <div>
-              <label htmlFor="refund-amount-inr" className="block text-xs font-semibold text-neutral-700">
+              <label
+                htmlFor="refund-amount-inr"
+                className="block text-xs font-semibold text-on-surface"
+              >
                 Refund Amount (INR)
               </label>
-              <input
+              <Input
                 id="refund-amount-inr"
                 type="number"
                 min="1"
@@ -531,30 +523,36 @@ export function AdminTransactions() {
                 required
                 value={refundAmountRupees}
                 onChange={(e) => setRefundAmountRupees(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm text-neutral-900"
+                className="mt-1 tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="refund-reason-category" className="block text-xs font-semibold text-neutral-700">
+              <label
+                htmlFor="refund-reason-category"
+                className="block text-xs font-semibold text-on-surface"
+              >
                 Reason Category
               </label>
-              <select
+              <Select
                 id="refund-reason-category"
                 value={refundReasonCategory}
                 onChange={(e) => setRefundReasonCategory(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900"
+                className="mt-1"
               >
                 <option value="DISPUTE_SETTLEMENT">Dispute Settlement</option>
                 <option value="BOOKING_CANCELLATION">Booking Cancellation</option>
                 <option value="SERVICE_ORDER_CANCELLATION">Service Order Cancellation</option>
                 <option value="ADMIN_ADJUSTMENT">Admin Adjustment</option>
-              </select>
+              </Select>
             </div>
             <div>
-              <label htmlFor="refund-reason-note" className="block text-xs font-semibold text-neutral-700">
+              <label
+                htmlFor="refund-reason-note"
+                className="block text-xs font-semibold text-on-surface"
+              >
                 Audit Note (min 10 chars)
               </label>
-              <textarea
+              <Textarea
                 id="refund-reason-note"
                 rows={3}
                 required
@@ -562,7 +560,7 @@ export function AdminTransactions() {
                 value={refundReasonNote}
                 onChange={(e) => setRefundReasonNote(e.target.value)}
                 placeholder="Explain why this test refund is being issued..."
-                className="mt-1 w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm text-neutral-900"
+                className="mt-1"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -574,36 +572,22 @@ export function AdminTransactions() {
               </Button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </Modal>
 
-      {inspectRow && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="inspect-tx-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/50 p-4"
-        >
-          <div className="max-h-[85vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 id="inspect-tx-title" className="font-display text-lg font-bold text-neutral-900">
-                  Oversight Record Detail
-                </h2>
-                <p className="text-xs text-neutral-500">
-                  Read-only audit snapshot ({inspectRow.tab})
-                </p>
-              </div>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setInspectRow(null)}>
-                Close
-              </Button>
-            </div>
-            <pre className="overflow-x-auto rounded-xl bg-neutral-900 p-4 text-[11px] text-neutral-100">
-              {JSON.stringify(inspectRow.row, null, 2)}
-            </pre>
-          </div>
-        </div>
-      )}
+      <Modal
+        isOpen={Boolean(inspectRow)}
+        onClose={() => setInspectRow(null)}
+        title="Oversight Record Detail"
+        description={inspectRow ? `Read-only audit snapshot (${inspectRow.tab})` : ''}
+        maxWidthClass="max-w-lg"
+      >
+        {inspectRow && (
+          <pre className="overflow-x-auto rounded-xl bg-secondary p-4 text-[11px] text-on-secondary">
+            {JSON.stringify(inspectRow.row, null, 2)}
+          </pre>
+        )}
+      </Modal>
     </div>
   );
 }

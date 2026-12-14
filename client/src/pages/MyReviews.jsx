@@ -30,18 +30,18 @@ export function MyReviews() {
   const authoredReviews = authoredQuery.data?.data?.reviews ?? [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-neutral-900">
-            Reviews & Reputation
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="cx-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-extrabold text-on-surface">
+            Reviews &amp; Reputation
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-secondary-text">
             Manage ratings from completed rentals and digital service orders.
           </p>
         </div>
         {user?.id && (
-          <Button as={Link} to={`/profile/${user.id}`} variant="outline" size="sm">
+          <Button as={Link} to={`/profile/${user.id}`} variant="outline" size="sm" className="shrink-0">
             <Award className="h-4 w-4" aria-hidden="true" />
             View Public Profile
           </Button>

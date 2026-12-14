@@ -139,10 +139,10 @@ export function CreateServiceListing() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-card">
-        <h2 className="font-display text-2xl font-bold text-neutral-900">
+      <div className="cx-surface p-5 sm:p-6">
+        <h1 className="font-display text-2xl font-bold text-on-surface">
           Create Student Micro-Service
-        </h2>
+        </h1>
         <p className="mt-1 text-sm text-neutral-600">
           Listings begin safely as a DRAFT so you can upload showcase media and preview before going
           live to students in your college.

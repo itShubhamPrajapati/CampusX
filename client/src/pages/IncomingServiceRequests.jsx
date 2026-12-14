@@ -71,13 +71,13 @@ export function IncomingServiceRequests() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-card">
-          <h2 className="font-display text-2xl font-bold text-neutral-900">
+    <div className="cx-enter min-w-0 space-y-6">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[1.5fr_1fr]">
+        <div className="cx-surface min-w-0 p-5 sm:p-6">
+          <h1 className="font-display text-2xl font-bold text-on-surface">
             Incoming Service Requests
-          </h2>
-          <p className="mt-1 text-sm text-neutral-600">
+          </h1>
+          <p className="mt-1 text-sm text-secondary-text">
             Review buyer requirements, accept new work, submit private deliverables, and handle
             revisions.
           </p>

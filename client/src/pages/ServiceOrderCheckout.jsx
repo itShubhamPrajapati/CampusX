@@ -141,11 +141,11 @@ export function ServiceOrderCheckout() {
         <ServiceOrderStatusBadge status={order.status} />
       </div>
 
-      <div className="rounded-xl border border-outline bg-surface p-6">
+      <div className="cx-surface min-w-0 p-5 sm:p-6">
         <p className="font-mono text-xs font-semibold text-primary">{order.orderNumber}</p>
-        <h2 className="mt-1 font-display text-2xl font-bold text-on-surface">
+        <h1 className="mt-1 font-display text-2xl font-bold text-on-surface">
           {order.serviceTitleSnapshot}
-        </h2>
+        </h1>
         <p className="mt-2 text-xs text-secondary-text">
           Provider: <strong className="text-on-surface">{order.provider?.fullName}</strong> • Delivery Window:{' '}
           <span className="tabular-nums">{order.deliveryDaysSnapshot}</span> day(s) • Revisions Included:{' '}

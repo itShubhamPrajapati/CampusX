@@ -59,13 +59,13 @@ export function Profile() {
   return (
     <PageContainer className="cx-enter py-10 sm:py-14">
       <div className="mx-auto max-w-2xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-outline bg-surface p-6">
-          <div>
+        <div className="cx-surface flex min-w-0 flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+          <div className="min-w-0">
             <Badge variant={badgeMeta.variant}>{badgeMeta.label}</Badge>
-            <h1 className="mt-2 font-display text-2xl font-bold text-on-surface">
+            <h1 className="mt-2 truncate font-display text-2xl font-bold text-on-surface">
               {user?.fullName}
             </h1>
-            <p className="text-sm text-secondary-text">{user?.email}</p>
+            <p className="truncate text-sm text-secondary-text">{user?.email}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {user?.role === 'STUDENT' && user?.verificationStatus !== 'VERIFIED' && (

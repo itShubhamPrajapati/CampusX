@@ -111,9 +111,9 @@ export function ServiceDetail() {
         )}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[1.45fr_1fr]">
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[1.45fr_1fr]">
         {/* LEFT SECTION */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div>
             <span className="inline-block rounded-full bg-primary-container px-3 py-1 text-xs font-semibold text-on-primary-container">
               {categoryMeta.label}

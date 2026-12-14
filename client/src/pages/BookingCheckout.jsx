@@ -123,11 +123,11 @@ export function BookingCheckout() {
         <BookingStatusBadge status={booking.status} />
       </div>
 
-      <div className="rounded-xl border border-outline bg-surface p-6">
+      <div className="cx-surface min-w-0 p-5 sm:p-6">
         <p className="font-mono text-xs font-semibold text-primary">{booking.bookingNumber}</p>
-        <h2 className="mt-1 font-display text-2xl font-bold text-on-surface">
+        <h1 className="mt-1 font-display text-2xl font-bold text-on-surface">
           {booking.item?.title || 'Rental Checkout'}
-        </h2>
+        </h1>
         <div className="mt-3 flex flex-wrap gap-4 text-xs tabular-nums text-secondary-text">
           <span className="inline-flex items-center gap-1.5">
             <Calendar className="h-4 w-4 text-primary" aria-hidden="true" />

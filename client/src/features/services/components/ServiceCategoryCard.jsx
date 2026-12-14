@@ -4,25 +4,26 @@ export function ServiceCategoryCard({ category, isSelected = false, onSelect }) 
     <button
       type="button"
       onClick={() => onSelect(category.key)}
+      aria-pressed={isSelected}
       className={[
-        'group flex flex-col items-start rounded-2xl border p-4 text-left transition-all',
+        'group flex min-h-[104px] min-w-0 flex-col items-start rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         isSelected
-          ? 'border-brand-600 bg-brand-50/70 shadow-sm'
-          : 'border-neutral-200 bg-white hover:border-brand-300 hover:bg-neutral-50',
+          ? 'border-primary bg-primary-container shadow-card'
+          : 'border-outline bg-surface hover:border-outline-variant hover:bg-background',
       ].join(' ')}
     >
       <div
         className={[
-          'flex h-9 w-9 items-center justify-center rounded-xl transition-colors',
+          'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-outline transition-colors',
           isSelected
-            ? 'bg-brand-700 text-white'
-            : 'bg-brand-50 text-brand-700 group-hover:bg-brand-100',
+            ? 'border-primary bg-primary text-on-primary'
+            : 'bg-primary-container text-primary group-hover:bg-primary group-hover:text-on-primary',
         ].join(' ')}
       >
         <Icon className="h-4 w-4" aria-hidden="true" />
       </div>
-      <p className="mt-2.5 text-xs font-bold text-neutral-900">{category.shortLabel}</p>
-      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-neutral-500">
+      <p className="mt-2.5 text-xs font-bold text-on-surface">{category.shortLabel}</p>
+      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-secondary-text">
         {category.description}
       </p>
     </button>

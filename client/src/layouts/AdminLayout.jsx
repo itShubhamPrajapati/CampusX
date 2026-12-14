@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Briefcase,
@@ -20,9 +20,9 @@ import {
 import toast from 'react-hot-toast';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ApiHealthBadge } from '../components/common/ApiHealthBadge.jsx';
+import { ErrorBoundary } from '../components/common/ErrorBoundary.jsx';
 import BranchedMenu from '../components/ui/BranchedMenu.jsx';
 import { Button } from '../components/ui/Button.jsx';
-import GlassSurface from '../components/ui/GlassSurface.jsx';
 import PillNav from '../components/ui/PillNav.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 
@@ -71,9 +71,34 @@ const ADMIN_SECTIONS = [
 
 export function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const openSidebarBtnRef = useRef(null);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSidebarOpen(false);
+        openSidebarBtnRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [sidebarOpen]);
 
   const branchedSections = ADMIN_SECTIONS.map((section) => ({
     label: section.heading,
@@ -113,8 +138,10 @@ export function AdminLayout() {
       )}
 
       <aside
+        id="admin-workspace-sidebar"
+        aria-label="Admin workspace sidebar"
         className={[
-          'fixed inset-y-0 left-0 z-40 flex w-[272px] shrink-0 flex-col bg-secondary text-on-secondary transition-transform duration-surface-enter lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-40 flex w-[272px] max-w-[85vw] shrink-0 flex-col bg-secondary text-on-secondary transition-transform duration-surface-enter lg:static lg:max-w-none lg:translate-x-0',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         ].join(' ')}
       >
@@ -179,32 +206,23 @@ export function AdminLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-2.5 z-20 mx-3 mt-2.5 sm:mx-6">
-          <GlassSurface
-            width="100%"
-            height="auto"
-            borderRadius={999}
-            refraction={false}
-            backgroundOpacity={0.78}
-            saturation={0}
-            redOffset={0}
-            greenOffset={0}
-            blueOffset={0}
-            style={{ overflow: 'visible' }}
-            className="border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
-          >
+          <div className="cx-glass rounded-full shadow-card">
             <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
               <div className="flex min-w-0 items-center gap-2.5">
                 <button
+                  ref={openSidebarBtnRef}
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="rounded-full border border-outline bg-surface/90 p-2 text-on-surface hover:bg-surface-container-low lg:hidden"
+                  aria-expanded={sidebarOpen}
+                  aria-controls="admin-workspace-sidebar"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-outline bg-surface text-on-surface transition-colors hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
                   aria-label="Open admin sidebar"
                 >
-                  <Menu className="h-4 w-4" />
+                  <Menu className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <h1 className="truncate font-title text-sm font-bold text-on-surface sm:text-base xl:hidden">
+                <p className="truncate font-title text-sm font-bold text-on-surface sm:text-base xl:hidden">
                   Admin &amp; Moderation Console
-                </h1>
+                </p>
                 <div className="hidden xl:block">
                   <PillNav
                     items={ADMIN_PILL_LINKS}
@@ -233,10 +251,10 @@ export function AdminLayout() {
                 <ApiHealthBadge />
               </div>
             </div>
-          </GlassSurface>
+          </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
           {user?.role === 'ADMIN' && !user?.collegeId && (
             <div
               role="alert"
@@ -247,7 +265,9 @@ export function AdminLayout() {
               unscoped requests with 403 until associated via `npm run repair:admin-college-scope`.
             </div>
           )}
-          <Outlet />
+          <ErrorBoundary inline resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

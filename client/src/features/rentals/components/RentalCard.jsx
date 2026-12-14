@@ -9,7 +9,7 @@ export function RentalCard({ item }) {
   const primaryImage = item.images?.[0];
 
   return (
-    <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-outline bg-surface/90 backdrop-blur-md transition-all duration-200 hover:border-primary/40 hover:shadow-card">
+    <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-outline bg-surface shadow-card transition-colors duration-200 hover:border-primary/40">
       <Link
         to={`/rentals/${item.id}`}
         className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b border-outline bg-background p-3 sm:p-4"

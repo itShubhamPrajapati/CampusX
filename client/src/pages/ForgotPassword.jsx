@@ -7,7 +7,6 @@ import { AuthSplitShell } from '../components/auth/AuthSplitShell.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
-import GlassSurface from '../components/ui/GlassSurface.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { authApi } from '../features/auth/authApi.js';
 import { forgotPasswordSchema } from '../features/auth/authSchemas.js';
@@ -40,19 +39,7 @@ export function ForgotPassword() {
       asideTitle="Account Recovery"
       asideSubtitle="Reset access securely with a single-use campus recovery link that automatically invalidates old sessions."
     >
-      <GlassSurface
-        width="100%"
-        height="auto"
-        borderRadius={16}
-        refraction={false}
-        backgroundOpacity={0.82}
-        saturation={0}
-        redOffset={0}
-        greenOffset={0}
-        blueOffset={0}
-        className="mx-auto max-w-md border border-outline shadow-card [&_.glass-surface__content]:!block [&_.glass-surface__content]:!p-0"
-      >
-        <div className="p-6 sm:p-8">
+      <div className="cx-glass mx-auto max-w-md rounded-2xl p-6 shadow-elevated sm:p-8">
           <Badge variant="indigo">Account Recovery</Badge>
         <h1 className="mt-3 font-headline text-2xl font-bold text-on-surface">
           Forgot Password
@@ -114,8 +101,7 @@ export function ForgotPassword() {
             Back to Login
           </Link>
         </p>
-        </div>
-      </GlassSurface>
+      </div>
     </AuthSplitShell>
   );
 }
