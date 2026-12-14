@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useRoutes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../app/router.jsx';
@@ -201,5 +201,28 @@ describe('UI/UX Transformation Accessibility & Workspace Integration', () => {
     });
     expect(document.body.style.overflow).toBe('');
     expect(document.activeElement).toBe(filtersBtn);
+  });
+
+  it('preserves mobile floating bottom navigation tabs, active state, pointer-event shell isolation, and pb-safe-nav clearance', async () => {
+    renderRoute('/dashboard', VERIFIED_STUDENT);
+
+    const nav = await screen.findByRole('navigation', {
+      name: 'Mobile quick workspace navigation',
+    });
+    expect(nav.parentElement).toHaveClass('pointer-events-none', 'cx-bottom-nav-offset', 'lg:hidden');
+    expect(nav).toHaveClass('pointer-events-auto', 'rounded-full');
+
+    const navUtils = within(nav);
+    const overviewTab = navUtils.getByRole('link', { name: 'Overview' });
+    expect(overviewTab).toHaveAttribute('aria-current', 'page');
+    expect(navUtils.getByRole('link', { name: 'Rentals' })).toHaveAttribute('href', '/rentals');
+    expect(navUtils.getByRole('link', { name: 'Services' })).toHaveAttribute('href', '/services');
+    expect(navUtils.getByRole('link', { name: 'Bookings' })).toHaveAttribute(
+      'href',
+      '/dashboard/bookings'
+    );
+
+    const mainEl = document.querySelector('main');
+    expect(mainEl).toHaveClass('pb-safe-nav', 'lg:p-8');
   });
 });
