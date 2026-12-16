@@ -22,11 +22,23 @@ export const registerSchema = z
     email: z.string().trim().email('Enter a valid college email address'),
     password: strongPasswordSchema,
     confirmPassword: z.string().min(1, 'Confirm your password'),
-    termsAccepted: z.literal(true, {
-      errorMap: () => ({
-        message: 'You must acknowledge the CampusX academic terms to register',
-      }),
-    }),
+    termsAccepted: z
+      .boolean()
+      .refine((v) => v === true, 'You must acknowledge the CampusX academic terms to register'),
+    coreNoticeAccepted: z
+      .boolean()
+      .refine(
+        (v) => v === true,
+        'You must acknowledge the standalone DPDP Privacy Notice for account processing'
+      ),
+    declaredAdult: z
+      .boolean()
+      .refine(
+        (v) => v === true,
+        'You must confirm you are 18+ (under-18 onboarding is disabled pending DPDP Section 9 parental consent legal review)'
+      ),
+    optionalPublicProfile: z.boolean().optional().default(false),
+    optionalPlatformUpdates: z.boolean().optional().default(false),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',

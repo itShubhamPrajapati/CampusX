@@ -3,7 +3,9 @@ import { DepositHold, sanitizeDepositHold } from '../../models/DepositHold.js';
 import { DepositLedgerEntry, sanitizeLedgerEntry } from '../../models/DepositLedgerEntry.js';
 import { ApiError } from '../../utils/ApiError.js';
 
-const SAFE_USER_POPULATE = 'fullName email department academicYear';
+import { assertAdminCollegeScopeMatch } from '../admin/adminScope.js';
+
+const SAFE_USER_POPULATE = 'fullName department academicYear';
 
 function normalizeActorRole(user) {
   return user?.role || 'STUDENT';
@@ -462,17 +464,11 @@ async function authorizeDepositAccess(user, bookingId) {
     );
   }
 
-  if (
-    user.role === 'ADMIN' &&
-    !isRenter &&
-    !isOwner &&
-    user.collegeId &&
-    booking.collegeId.toString() !== user.collegeId.toString()
-  ) {
-    throw new ApiError(
-      403,
-      'Admins can only inspect deposit holds within their own campus.',
-      'COLLEGE_SCOPE_DENIED'
+  if (user.role === 'ADMIN' && !isRenter && !isOwner) {
+    assertAdminCollegeScopeMatch(
+      user,
+      booking.collegeId,
+      'Admins can only inspect deposit holds within their own campus.'
     );
   }
 

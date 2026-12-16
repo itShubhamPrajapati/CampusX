@@ -12,6 +12,7 @@ import { Input } from '../components/ui/Input.jsx';
 import StarBorder from '../components/ui/StarBorder.jsx';
 import { authApi } from '../features/auth/authApi.js';
 import { registerSchema } from '../features/auth/authSchemas.js';
+import { useCurrentPrivacyNoticeQuery } from '../features/privacy/privacyHooks.js';
 import { useAuth } from '../hooks/useAuth.js';
 
 export function Register() {
@@ -25,6 +26,8 @@ export function Register() {
     queryFn: authApi.getPublicColleges,
     retry: false,
   });
+  const noticeQuery = useCurrentPrivacyNoticeQuery();
+  const currentNoticeVersion = noticeQuery.data?.data?.notice?.version || '1.0.0';
 
   const {
     register,
@@ -38,13 +41,30 @@ export function Register() {
       password: '',
       confirmPassword: '',
       termsAccepted: false,
+      coreNoticeAccepted: false,
+      declaredAdult: false,
+      optionalPublicProfile: false,
+      optionalPlatformUpdates: false,
     },
   });
 
   async function onSubmit(values) {
     setServerError('');
     try {
-      const response = await registerAccount(values);
+      const response = await registerAccount({
+        fullName: values.fullName,
+        email: values.email,
+        password: values.password,
+        confirmPassword: values.confirmPassword,
+        termsAccepted: values.termsAccepted,
+        coreNoticeAccepted: values.coreNoticeAccepted,
+        noticeVersion: currentNoticeVersion,
+        declaredAdult: values.declaredAdult,
+        optionalConsents: {
+          publicReputationProfile: Boolean(values.optionalPublicProfile),
+          platformUpdatesEmail: Boolean(values.optionalPlatformUpdates),
+        },
+      });
       toast.success('Account created! Enter the 6-digit OTP sent to your email.');
       navigate('/verify-email', {
         state: {
@@ -194,8 +214,59 @@ export function Register() {
             </FormField>
           </div>
 
-          <div className="space-y-1">
-            <label className="flex items-start gap-2.5 text-xs text-neutral-600">
+          <div className="space-y-3 rounded-xl border border-outline bg-background p-3.5 text-xs text-neutral-600">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-on-surface">
+                Standalone DPDP Privacy Notice (v{currentNoticeVersion})
+              </p>
+              <Link to="/privacy" className="font-semibold text-primary underline">
+                Read Full Notice
+              </Link>
+            </div>
+            <p className="leading-relaxed">
+              CampusX collects your full name, college email, password hash, and (after email OTP)
+              student roll ID &amp; academic details to verify campus eligibility and support
+              rentals, service orders, virtual deposits, and safety moderation.
+            </p>
+
+            <label className="flex items-start gap-2.5">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border-outline text-primary focus:ring-primary/20"
+                {...register('coreNoticeAccepted')}
+              />
+              <span>
+                I consent to processing my account &amp; verification personal data per the{' '}
+                <Link to="/privacy" className="font-semibold text-primary underline">
+                  Privacy Notice (v{currentNoticeVersion})
+                </Link>{' '}
+                (withdrawable anytime via Privacy Center).
+              </span>
+            </label>
+            {errors.coreNoticeAccepted?.message && (
+              <p className="text-xs font-medium text-neutral-600" role="alert">
+                {errors.coreNoticeAccepted.message}
+              </p>
+            )}
+
+            <label className="flex items-start gap-2.5">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border-outline text-primary focus:ring-primary/20"
+                {...register('declaredAdult')}
+              />
+              <span>
+                I confirm I am 18 years of age or older (under-18 onboarding is disabled pending
+                DPDP Section 9 parental consent verification).
+              </span>
+            </label>
+            {errors.declaredAdult?.message && (
+              <p className="text-xs font-medium text-neutral-600" role="alert">
+                {errors.declaredAdult.message}
+              </p>
+            )}
+
+            <label className="flex items-start gap-2.5">
               <input
                 type="checkbox"
                 className="mt-0.5 h-4 w-4 rounded border-outline text-primary focus:ring-primary/20"
@@ -211,6 +282,33 @@ export function Register() {
                 {errors.termsAccepted.message}
               </p>
             )}
+
+            <div className="space-y-2 border-t border-outline pt-2.5">
+              <p className="font-semibold text-on-surface">
+                Optional Consents (Unchecked by default — not required to register)
+              </p>
+              <label className="flex items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 rounded border-outline text-primary focus:ring-primary/20"
+                  {...register('optionalPublicProfile')}
+                />
+                <span>
+                  Allow displaying my public Skills Showcase bio &amp; portfolio to same-college
+                  students.
+                </span>
+              </label>
+              <label className="flex items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 rounded border-outline text-primary focus:ring-primary/20"
+                  {...register('optionalPlatformUpdates')}
+                />
+                <span>
+                  Receive optional non-transactional CampusX product update emails.
+                </span>
+              </label>
+            </div>
           </div>
 
           <StarBorder

@@ -25,6 +25,15 @@ export const registerSchema = z
     password: strongPasswordSchema,
     confirmPassword: z.string().min(1, 'Please confirm your password'),
     termsAccepted: z.boolean().optional(),
+    coreNoticeAccepted: z.boolean().optional(),
+    noticeVersion: z.string().trim().min(1).max(40).optional(),
+    declaredAdult: z.boolean().optional(),
+    optionalConsents: z
+      .object({
+        publicReputationProfile: z.boolean().optional().default(false),
+        platformUpdatesEmail: z.boolean().optional().default(false),
+      })
+      .optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',

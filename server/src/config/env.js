@@ -127,6 +127,24 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
 
     SOCKET_MESSAGE_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(5).max(300).default(30),
     REVIEW_EDIT_WINDOW_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
+
+    // India DPDP Act 2023 + Rules 2025 configuration & feature flags
+    DPDP_DPO_NAME: z.string().trim().min(2).max(120).default('CampusX Privacy & Grievance Officer'),
+    DPDP_DPO_EMAIL: z.string().trim().email().default('privacy@campusx.local'),
+    DPDP_GRIEVANCE_SLA_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    DPDP_RIGHTS_SLA_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    DPDP_BREACH_DPBI_HOURS: z.coerce.number().int().min(1).max(72).default(72),
+    DPDP_SECURITY_LOG_RETENTION_DAYS: z.coerce.number().int().min(365).max(3650).default(365),
+    DPDP_INACTIVITY_ERASURE_DAYS: z.coerce.number().int().min(90).max(3650).default(1095),
+    DPDP_ERASURE_PRE_NOTICE_HOURS: z.coerce.number().int().min(24).max(168).default(48),
+    DPDP_CHILDREN_MODE_ENABLED: booleanStringSchema('false'),
+    DPDP_ALLOW_UNDER_18_REGISTRATION: booleanStringSchema('false'),
+    DPDP_REQUIRE_SIGNUP_PRIVACY: booleanStringSchema(
+      defaultAppEnv === 'development' ? 'false' : 'true'
+    ),
+    DPDP_CONSENT_MANAGER_INTEGRATION_ENABLED: booleanStringSchema('false'),
+    DPDP_REGIONAL_LANGUAGE_UI_ENABLED: booleanStringSchema('false'),
+    DPDP_AUTO_RETENTION_JOB_ENABLED: booleanStringSchema('false'),
   })
   .superRefine((data, ctx) => {
     if (data.JWT_ACCESS_SECRET) {

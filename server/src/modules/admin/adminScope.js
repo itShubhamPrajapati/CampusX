@@ -77,6 +77,20 @@ export function applyScopeMatch(filter = {}, scope) {
   return filter;
 }
 
+export function assertAdminCollegeScopeMatch(
+  adminUser,
+  resourceCollegeId,
+  message = 'Admins can only access records within their own college.'
+) {
+  if (!adminUser || adminUser.role !== 'ADMIN') {
+    return;
+  }
+  const scope = resolveAdminCollegeScope(adminUser);
+  if (!resourceCollegeId || String(resourceCollegeId) !== scope.collegeIdStr) {
+    throw new ApiError(403, message, 'COLLEGE_SCOPE_DENIED');
+  }
+}
+
 const FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/;
 
 /**

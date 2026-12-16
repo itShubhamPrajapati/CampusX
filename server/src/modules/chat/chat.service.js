@@ -5,6 +5,8 @@ import { ServiceOrder } from '../../models/ServiceOrder.js';
 import { emitToConversation, emitToUser } from '../../realtime/socketEmitter.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { createAndEmitNotification } from '../notifications/notification.service.js';
+import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
+import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 import { sanitizePlainMessageText } from './chat.validation.js';
 
 const SAFE_USER_POPULATE = 'fullName department academicYear profileImage';
@@ -59,6 +61,12 @@ export async function getOrCreateConversation({
   if (!user.collegeId) {
     throw new ApiError(403, 'College membership is required for chat.', 'COLLEGE_MEMBERSHIP_REQUIRED');
   }
+
+  await assertConsentNotWithdrawn(
+    user.id,
+    DPDP_PURPOSE_KEYS.PEER_CHAT_AND_NOTIFICATIONS,
+    'Peer chat and real-time notification consent is currently withdrawn. Re-enable it in Privacy Center to start conversations.'
+  );
 
   let collegeId;
   let participantIds = [];
@@ -213,6 +221,12 @@ export async function listConversationMessages(user, conversationId, query) {
 }
 
 export async function sendMessage({ user, conversationId, text, clientMessageId = null }) {
+  await assertConsentNotWithdrawn(
+    user.id,
+    DPDP_PURPOSE_KEYS.PEER_CHAT_AND_NOTIFICATIONS,
+    'Peer chat and real-time notification consent is currently withdrawn. Re-enable it in Privacy Center to send messages.'
+  );
+
   const cleanText = sanitizePlainMessageText(text);
   if (!cleanText) {
     throw new ApiError(400, 'Message cannot be empty.', 'EMPTY_MESSAGE');

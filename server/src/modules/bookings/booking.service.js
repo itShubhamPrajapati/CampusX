@@ -17,6 +17,8 @@ import { calculateBookingPrice } from './pricing.service.js';
 import { createAndEmitNotification } from '../notifications/notification.service.js';
 import { NOTIFICATION_TYPE } from '../notifications/notificationTypes.js';
 import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
+import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
+import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 
 const SAFE_ITEM_POPULATE = 'title category condition pickupLocation status images';
 const SAFE_USER_POPULATE = 'fullName department academicYear profileImage';
@@ -98,6 +100,11 @@ function buildPaginationMeta({ page, limit, total }) {
 }
 
 export async function createBooking(user, { itemId, startDate, endDate, idempotencyKey }) {
+  await assertConsentNotWithdrawn(
+    user.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transactions consent is withdrawn. Re-grant consent in Privacy Center to place bookings.'
+  );
   const normalizedKey = String(idempotencyKey || '').trim();
   if (normalizedKey.length < 8 || normalizedKey.length > 128) {
     throw new ApiError(

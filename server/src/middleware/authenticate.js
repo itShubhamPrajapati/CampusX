@@ -1,3 +1,4 @@
+import { ConsentRecord } from '../models/ConsentRecord.js';
 import { User, sanitizeUser } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { verifyAccessToken } from '../utils/crypto.js';
@@ -38,7 +39,15 @@ export async function authenticate(req, _res, next) {
       );
     }
 
+    const blockedConsents = await ConsentRecord.find({
+      userId: user._id,
+      status: { $in: ['WITHDRAWN', 'RECONSENT_REQUIRED'] },
+    })
+      .select('purposeKey -_id')
+      .lean();
+
     req.user = sanitizeUser(user);
+    req.withdrawnConsentPurposes = blockedConsents.map((c) => c.purposeKey);
     return next();
   } catch (error) {
     return next(error);

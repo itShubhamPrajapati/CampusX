@@ -52,7 +52,7 @@ export function errorHandler(err, _req, res, _next) {
     logStructured('error', 'unhandled_api_error', {
       requestId: _req?.requestId || null,
       method: _req?.method,
-      path: _req?.originalUrl,
+      path: _req?.originalUrl ? String(_req.originalUrl).split('?')[0] : null,
       code,
       message: err?.message || 'Unexpected error',
     });

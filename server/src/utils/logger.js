@@ -16,6 +16,11 @@ const REDACTED_KEYS = new Set([
   'x-razorpay-signature',
   'key_secret',
   'webhooksecret',
+  'email',
+  'studentid',
+  'mfachallengetoken',
+  'recoverycodes',
+  'otpauthuri',
 ]);
 
 export function redactSensitiveData(value, depth = 0) {

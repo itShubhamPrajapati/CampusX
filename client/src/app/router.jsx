@@ -60,6 +60,9 @@ const MyReviews = lazyNamed(() => import('../pages/MyReviews.jsx'), 'MyReviews')
 const MyServiceOrders = lazyNamed(() => import('../pages/MyServiceOrders.jsx'), 'MyServiceOrders');
 const MyServices = lazyNamed(() => import('../pages/MyServices.jsx'), 'MyServices');
 const NotificationsPage = lazyNamed(() => import('../pages/NotificationsPage.jsx'), 'NotificationsPage');
+const AdminPrivacy = lazyNamed(() => import('../pages/AdminPrivacy.jsx'), 'AdminPrivacy');
+const PrivacyCenter = lazyNamed(() => import('../pages/PrivacyCenter.jsx'), 'PrivacyCenter');
+const PrivacyPolicy = lazyNamed(() => import('../pages/PrivacyPolicy.jsx'), 'PrivacyPolicy');
 const Profile = lazyNamed(() => import('../pages/Profile.jsx'), 'Profile');
 const PublicStudentProfile = lazyNamed(() => import('../pages/PublicStudentProfile.jsx'), 'PublicStudentProfile');
 const RentalDetail = lazyNamed(() => import('../pages/RentalDetail.jsx'), 'RentalDetail');
@@ -84,6 +87,7 @@ export const routes = [
       { path: 'verify-email', element: <VerifyEmail /> },
       { path: 'forgot-password', element: <ForgotPassword /> },
       { path: 'reset-password', element: <ResetPassword /> },
+      { path: 'privacy', element: <PrivacyPolicy /> },
       { path: 'rentals', element: <RentalMarketplace /> },
       {
         path: 'rentals/:id',
@@ -170,6 +174,7 @@ export const routes = [
       { path: 'messages/:conversationId', element: <MessagesPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'reviews', element: <MyReviews /> },
+      { path: 'privacy', element: <PrivacyCenter /> },
     ],
   },
   {
@@ -190,6 +195,7 @@ export const routes = [
       { path: 'disputes', element: <AdminDisputes /> },
       { path: 'disputes/:id', element: <AdminDisputeDetail /> },
       { path: 'moderation', element: <AdminModeration /> },
+      { path: 'privacy', element: <AdminPrivacy /> },
       { path: 'audit-logs', element: <AdminAuditLogs /> },
       { path: 'settings', element: <AdminSettings /> },
     ],

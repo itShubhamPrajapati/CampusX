@@ -19,7 +19,7 @@ import { recordAuditLog } from '../admin/adminAudit.service.js';
 import { applyScopeMatch, resolveAdminCollegeScope } from '../admin/adminScope.js';
 
 const SAFE_ITEM_POPULATE = 'title category pickupLocation images';
-const SAFE_USER_POPULATE = 'fullName email department academicYear';
+const SAFE_USER_POPULATE = 'fullName department academicYear';
 const SAFE_BOOKING_POPULATE =
   'status startDate endDate priceSnapshot activeAt returnRequestedAt disputedAt completedAt';
 

@@ -5,6 +5,8 @@ import { storageService } from '../../services/storage/storage.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { getEffectivePlatformSettings } from '../admin/platformSettings.service.js';
 import { buildBlockingHoldFilter } from '../bookings/availability.service.js';
+import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
+import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 
 const SAFE_OWNER_SELECT = 'fullName profileImage department academicYear';
 
@@ -63,6 +65,11 @@ function buildPaginationMeta({ page, limit, total }) {
 }
 
 export async function createDraftRental(user, payload) {
+  await assertConsentNotWithdrawn(
+    user.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transactions consent is withdrawn. Re-grant consent in Privacy Center to create new listings.'
+  );
   const settings = await getEffectivePlatformSettings();
   if (!settings.rentalsEnabled) {
     throw new ApiError(

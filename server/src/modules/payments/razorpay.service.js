@@ -18,6 +18,9 @@ import { recordAuditLog } from '../admin/adminAudit.service.js';
 import { createNotification, emitNotificationEvent } from '../notifications/notification.service.js';
 import { NOTIFICATION_TYPE } from '../notifications/notificationTypes.js';
 import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
+import { assertAdminCollegeScopeMatch } from '../admin/adminScope.js';
+import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
+import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 import {
   confirmBookingPaymentInTx,
   confirmServiceOrderPaymentInTx,
@@ -377,6 +380,12 @@ export async function initiateRazorpayBookingCheckout({
   bookingId,
   idempotencyKey = null,
 }) {
+  await assertConsentNotWithdrawn(
+    renterUser.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transaction consent is currently withdrawn. Re-enable it in Privacy Center before initiating checkout.'
+  );
+
   const cleanIdempotencyKey =
     typeof idempotencyKey === 'string' && idempotencyKey.trim()
       ? idempotencyKey.trim().slice(0, 128)
@@ -678,6 +687,12 @@ export async function initiateRazorpayServiceOrderCheckout({
   serviceOrderId,
   idempotencyKey = null,
 }) {
+  await assertConsentNotWithdrawn(
+    buyerUser.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transaction consent is currently withdrawn. Re-enable it in Privacy Center before initiating checkout.'
+  );
+
   const cleanIdempotencyKey =
     typeof idempotencyKey === 'string' && idempotencyKey.trim()
       ? idempotencyKey.trim().slice(0, 128)
@@ -1303,13 +1318,12 @@ export async function reconcileAndGetPaymentStatus({ user, paymentId }) {
     throw new ApiError(403, 'You are not authorized to inspect this payment status.', 'PAYMENT_ACCESS_DENIED');
   }
 
-  if (
-    user.role === 'ADMIN' &&
-    !isParticipant &&
-    user.collegeId &&
-    payment.collegeId.toString() !== user.collegeId.toString()
-  ) {
-    throw new ApiError(403, 'Admins can only reconcile payments within their own college.', 'COLLEGE_SCOPE_DENIED');
+  if (user.role === 'ADMIN' && !isParticipant) {
+    assertAdminCollegeScopeMatch(
+      user,
+      payment.collegeId,
+      'Admins can only reconcile payments within their own college.'
+    );
   }
 
   let reconciled = false;
@@ -1404,15 +1418,11 @@ export async function initiateRazorpayRefund({
       throw new ApiError(404, 'Payment record not found.', 'PAYMENT_NOT_FOUND');
     }
 
-    if (
-      adminUser.role === 'ADMIN' &&
-      adminUser.collegeId &&
-      payment.collegeId.toString() !== adminUser.collegeId.toString()
-    ) {
-      throw new ApiError(
-        403,
-        'Admins can only issue refunds for payments within their own college.',
-        'COLLEGE_SCOPE_DENIED'
+    if (adminUser.role === 'ADMIN') {
+      assertAdminCollegeScopeMatch(
+        adminUser,
+        payment.collegeId,
+        'Admins can only issue refunds for payments within their own college.'
       );
     }
 
@@ -1756,13 +1766,12 @@ export async function listPaymentRefunds({ user, paymentId }) {
     throw new ApiError(403, 'You are not authorized to view refunds for this payment.', 'PAYMENT_ACCESS_DENIED');
   }
 
-  if (
-    user.role === 'ADMIN' &&
-    !isParticipant &&
-    user.collegeId &&
-    payment.collegeId.toString() !== user.collegeId.toString()
-  ) {
-    throw new ApiError(403, 'Admins can only view refunds within their own college.', 'COLLEGE_SCOPE_DENIED');
+  if (user.role === 'ADMIN' && !isParticipant) {
+    assertAdminCollegeScopeMatch(
+      user,
+      payment.collegeId,
+      'Admins can only view refunds within their own college.'
+    );
   }
 
   const refunds = await Refund.find({ paymentId }).sort({ createdAt: -1 });

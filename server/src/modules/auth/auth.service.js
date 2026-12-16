@@ -32,6 +32,8 @@ import {
   findActiveCollegeByEmail,
   isManualCollegeVerificationEnabled,
 } from '../colleges/college.service.js';
+import { recordConsentChoices } from '../privacy/consent.service.js';
+import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 
 // Precomputed valid bcrypt hash used to keep timing consistent for unknown emails.
 const DUMMY_PASSWORD_HASH = '$2a$10$CwTycUXWue0Thq9StjUM0uJ8h7Z3bD3iV2M0lP3yZ6u4w2Q5i9G6e';
@@ -85,13 +87,50 @@ async function issueEmailVerificationOtp(user) {
   return { otp, otpRecord };
 }
 
-export async function registerStudent({ fullName, email, password }) {
+export async function registerStudent({
+  fullName,
+  email,
+  password,
+  coreNoticeAccepted,
+  noticeVersion,
+  declaredAdult,
+  optionalConsents,
+}) {
   const settings = await getEffectivePlatformSettings();
   if (!settings.registrationEnabled) {
     throw new ApiError(
       403,
       'New student registrations are temporarily paused by platform administrators.',
       'REGISTRATION_DISABLED'
+    );
+  }
+
+  const requireSignupPrivacy =
+    env.NODE_ENV === 'test' && process.env.DPDP_REQUIRE_SIGNUP_PRIVACY !== undefined
+      ? process.env.DPDP_REQUIRE_SIGNUP_PRIVACY === 'true'
+      : env.DPDP_REQUIRE_SIGNUP_PRIVACY;
+
+  if (coreNoticeAccepted === false || (requireSignupPrivacy && coreNoticeAccepted !== true)) {
+    throw new ApiError(
+      422,
+      'Please review and acknowledge the CampusX Privacy Notice for essential account processing before registering.',
+      'MISSING_REQUIRED_CONSENT'
+    );
+  }
+
+  if (requireSignupPrivacy && typeof declaredAdult !== 'boolean') {
+    throw new ApiError(
+      422,
+      'Please confirm your age eligibility declaration (18+ or under-18 status) before registering.',
+      'AGE_DECLARATION_REQUIRED'
+    );
+  }
+
+  if (declaredAdult === false && !env.DPDP_ALLOW_UNDER_18_REGISTRATION) {
+    throw new ApiError(
+      403,
+      'Registration for individuals under 18 is currently disabled pending India DPDP Rules 2025 Section 9 / Rules 10-11 verifiable parental consent review.',
+      'UNDER_18_REGISTRATION_DISABLED'
     );
   }
 
@@ -116,6 +155,7 @@ export async function registerStudent({ fullName, email, password }) {
   }
 
   const passwordHash = await hashPassword(password);
+  const now = new Date();
 
   // Registration always assigns STUDENT role and unverified initial statuses.
   const user = await User.create({
@@ -127,7 +167,47 @@ export async function registerStudent({ fullName, email, password }) {
     emailVerifiedAt: null,
     verificationStatus: 'NOT_SUBMITTED',
     accountStatus: 'ACTIVE',
+    ...(declaredAdult === true
+      ? {
+          ageDeclaration: {
+            declaredAdult: true,
+            declaredAt: now,
+            ageVerificationStatus: 'SELF_DECLARED_ADULT',
+          },
+        }
+      : declaredAdult === false
+        ? {
+            ageDeclaration: {
+              declaredAdult: false,
+              declaredAt: now,
+              ageVerificationStatus: 'CHILD_PENDING_PARENTAL_CONSENT',
+            },
+          }
+        : {}),
   });
+
+  if (coreNoticeAccepted === true) {
+    const signupChoices = [
+      { purposeKey: DPDP_PURPOSE_KEYS.CORE_ACCOUNT, granted: true },
+      { purposeKey: DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS, granted: true },
+      { purposeKey: DPDP_PURPOSE_KEYS.PEER_CHAT_AND_NOTIFICATIONS, granted: true },
+      {
+        purposeKey: DPDP_PURPOSE_KEYS.PUBLIC_REPUTATION_PROFILE,
+        granted: Boolean(optionalConsents?.publicReputationProfile),
+      },
+      {
+        purposeKey: DPDP_PURPOSE_KEYS.PLATFORM_UPDATES_EMAIL,
+        granted: Boolean(optionalConsents?.platformUpdatesEmail),
+      },
+    ];
+    await recordConsentChoices({
+      user: { id: user._id.toString(), role: user.role, collegeId: user.collegeId },
+      choices: signupChoices,
+      noticeVersion: noticeVersion || null,
+      collectionMethod: 'SIGNUP_NOTICE',
+      reason: 'Explicit purpose-specific consent choices during account registration',
+    });
+  }
 
   const { otp, otpRecord } = await issueEmailVerificationOtp(user);
 

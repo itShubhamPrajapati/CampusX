@@ -5,6 +5,8 @@ import {
 } from '../../models/ServiceProviderProfile.js';
 import { storageService } from '../../services/storage/storage.service.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { assertConsentNotWithdrawn, getConsentState } from '../privacy/consent.service.js';
+import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 
 const SAFE_USER_POPULATE = 'fullName department academicYear profileImage';
 
@@ -33,6 +35,11 @@ export async function getMyServiceProfile(user) {
 }
 
 export async function createMyServiceProfile(user, payload) {
+  await assertConsentNotWithdrawn(
+    user.id,
+    DPDP_PURPOSE_KEYS.PUBLIC_REPUTATION_PROFILE,
+    'Public skills showcase consent is currently withdrawn. Re-enable it in Privacy Center to publish a provider profile.'
+  );
   if (!user.collegeId) {
     throw new ApiError(
       403,
@@ -64,6 +71,11 @@ export async function createMyServiceProfile(user, payload) {
 }
 
 export async function updateMyServiceProfile(user, payload) {
+  await assertConsentNotWithdrawn(
+    user.id,
+    DPDP_PURPOSE_KEYS.PUBLIC_REPUTATION_PROFILE,
+    'Public skills showcase consent is currently withdrawn. Re-enable it in Privacy Center to update your showcase profile.'
+  );
   const profile = await ServiceProviderProfile.findOne({ userId: user.id });
   if (!profile) {
     throw new ApiError(
@@ -84,6 +96,12 @@ export async function updateMyServiceProfile(user, payload) {
 }
 
 export async function addPortfolioItem(user, payload, file) {
+  await assertConsentNotWithdrawn(
+    user.id,
+    DPDP_PURPOSE_KEYS.PUBLIC_REPUTATION_PROFILE,
+    'Public skills showcase consent is currently withdrawn. Re-enable it in Privacy Center to add portfolio items.'
+  );
+
   if (!file) {
     throw new ApiError(
       400,
@@ -164,6 +182,18 @@ export async function getPublicProviderProfile(viewerUser, targetUserId) {
 
   if (!profile) {
     throw new ApiError(404, 'Service provider profile not found.', 'PROVIDER_PROFILE_NOT_FOUND');
+  }
+
+  const showcaseConsent = await getConsentState(
+    targetUserId,
+    DPDP_PURPOSE_KEYS.PUBLIC_REPUTATION_PROFILE
+  );
+  if (showcaseConsent.recorded && !showcaseConsent.allowed) {
+    throw new ApiError(
+      404,
+      'This student has hidden their public skills showcase profile in Privacy Preferences.',
+      'PROVIDER_PROFILE_HIDDEN_BY_PRIVACY'
+    );
   }
 
   if (
