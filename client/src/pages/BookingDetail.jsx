@@ -48,7 +48,7 @@ export function BookingDetail() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isConnected, hasProvider } = useSocket();
-  const fallbackPollInterval = hasProvider && !isConnected ? 15000 : false;
+  const fallbackPollInterval = hasProvider && !isConnected ? 30_000 : false;
   const detailQuery = useBookingDetailsQuery(id, { refetchInterval: fallbackPollInterval });
   const acceptMutation = useAcceptBookingMutation();
   const rejectMutation = useRejectBookingMutation();

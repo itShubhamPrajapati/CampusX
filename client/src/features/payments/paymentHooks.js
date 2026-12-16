@@ -1,28 +1,156 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { paymentApi } from './paymentApi.js';
 
-export function useMyPaymentsQuery(params = {}, { enabled = true } = {}) {
+export const CHECKOUT_FALLBACK_AUTHORIZED_BACKOFF_MS = [5_000, 8_000, 12_000, 18_000, 25_000, 30_000];
+export const CHECKOUT_FALLBACK_PENDING_BACKOFF_MS = [8_000, 12_000, 18_000, 25_000, 30_000];
+export const CHECKOUT_FALLBACK_MAX_POLLS = 8;
+export const CHECKOUT_FALLBACK_MAX_DURATION_MS = 3 * 60_000;
+
+const OPEN_PAYMENT_STATUSES = new Set(['CREATED', 'INITIATED', 'PENDING', 'AUTHORIZED']);
+const SETTLED_PAYMENT_STATUSES = new Set([
+  'SUCCEEDED',
+  'REFUND_PENDING',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+]);
+const ACTIVE_CHECKOUT_TARGET_STATUSES = new Set(['PAYMENT_PENDING']);
+
+function createBoundedBackoffTracker({
+  maxPolls = CHECKOUT_FALLBACK_MAX_POLLS,
+  maxDurationMs = CHECKOUT_FALLBACK_MAX_DURATION_MS,
+} = {}) {
+  let activeKey = null;
+  let startedAt = null;
+  let baselineUpdateCount = null;
+
+  return {
+    reset() {
+      activeKey = null;
+      startedAt = null;
+      baselineUpdateCount = null;
+    },
+    nextDelayMs(query, { key, stepsMs }) {
+      const now = Date.now();
+      const totalUpdates =
+        (query?.state?.dataUpdateCount || 0) + (query?.state?.errorUpdateCount || 0);
+
+      if (activeKey !== key || startedAt === null || baselineUpdateCount === null) {
+        activeKey = key;
+        startedAt = now;
+        baselineUpdateCount = totalUpdates;
+      }
+
+      const pollsElapsed = Math.max(0, totalUpdates - baselineUpdateCount);
+      if (pollsElapsed >= maxPolls || now - startedAt >= maxDurationMs) {
+        return false;
+      }
+
+      const idx = Math.min(pollsElapsed, stepsMs.length - 1);
+      return stepsMs[idx];
+    },
+  };
+}
+
+export function createCheckoutPaymentsRefetchInterval({
+  maxPolls = CHECKOUT_FALLBACK_MAX_POLLS,
+  maxDurationMs = CHECKOUT_FALLBACK_MAX_DURATION_MS,
+  authorizedStepsMs = CHECKOUT_FALLBACK_AUTHORIZED_BACKOFF_MS,
+  pendingStepsMs = CHECKOUT_FALLBACK_PENDING_BACKOFF_MS,
+} = {}) {
+  const tracker = createBoundedBackoffTracker({ maxPolls, maxDurationMs });
+
+  return (query) => {
+    const list = query?.state?.data?.data;
+    if (!Array.isArray(list) || list.length === 0) {
+      tracker.reset();
+      return false;
+    }
+
+    const hasSettled = list.some((p) => SETTLED_PAYMENT_STATUSES.has(p.status));
+    if (hasSettled) {
+      tracker.reset();
+      return false;
+    }
+
+    const openPayment = list.find((p) => OPEN_PAYMENT_STATUSES.has(p.status));
+    if (!openPayment) {
+      tracker.reset();
+      return false;
+    }
+
+    const stepsMs = openPayment.status === 'AUTHORIZED' ? authorizedStepsMs : pendingStepsMs;
+    return tracker.nextDelayMs(query, {
+      key: `${openPayment.id || 'open'}:${openPayment.status}`,
+      stepsMs,
+    });
+  };
+}
+
+export function createCheckoutTargetRefetchInterval({
+  extractStatus,
+  maxPolls = CHECKOUT_FALLBACK_MAX_POLLS,
+  maxDurationMs = CHECKOUT_FALLBACK_MAX_DURATION_MS,
+  stepsMs = CHECKOUT_FALLBACK_PENDING_BACKOFF_MS,
+} = {}) {
+  const tracker = createBoundedBackoffTracker({ maxPolls, maxDurationMs });
+
+  return (query) => {
+    const status = extractStatus?.(query?.state?.data);
+    if (!status || !ACTIVE_CHECKOUT_TARGET_STATUSES.has(status)) {
+      tracker.reset();
+      return false;
+    }
+
+    return tracker.nextDelayMs(query, {
+      key: `target:${status}`,
+      stepsMs,
+    });
+  };
+}
+
+export function useMyPaymentsQuery(
+  params = {},
+  { enabled = true, refetchInterval = false } = {}
+) {
   return useQuery({
     queryKey: ['payments', 'my', params],
     queryFn: () => paymentApi.listMyPayments(params),
     enabled,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval,
+    refetchIntervalInBackground: false,
   });
 }
 
-export function usePaymentByIdQuery(id, { enabled = true } = {}) {
+export function usePaymentByIdQuery(
+  id,
+  { enabled = true, refetchInterval = false } = {}
+) {
   return useQuery({
     queryKey: ['payment-detail', id],
     queryFn: () => paymentApi.getPaymentById(id),
     enabled: Boolean(id) && enabled,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval,
+    refetchIntervalInBackground: false,
     retry: false,
   });
 }
 
-export function usePaymentRefundsQuery(paymentId, { enabled = true } = {}) {
+export function usePaymentRefundsQuery(
+  paymentId,
+  { enabled = true, refetchInterval = false } = {}
+) {
   return useQuery({
     queryKey: ['payment-refunds', paymentId],
     queryFn: () => paymentApi.listPaymentRefunds(paymentId),
     enabled: Boolean(paymentId) && enabled,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval,
+    refetchIntervalInBackground: false,
     retry: false,
   });
 }

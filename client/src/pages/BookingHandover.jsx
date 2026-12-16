@@ -68,7 +68,7 @@ export function BookingHandover() {
   const { isConnected, hasProvider } = useSocket();
 
   // Only poll gently when a SocketProvider is active AND temporarily disconnected.
-  const fallbackPollInterval = hasProvider && !isConnected ? 15000 : false;
+  const fallbackPollInterval = hasProvider && !isConnected ? 30_000 : false;
 
   const bookingQuery = useBookingDetailsQuery(id, { refetchInterval: fallbackPollInterval });
   const handoverQuery = useHandoverStatusQuery(id, {

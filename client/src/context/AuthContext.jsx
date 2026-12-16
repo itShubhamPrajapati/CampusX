@@ -1,9 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authApi } from '../features/auth/authApi.js';
+import { useBackendReadiness } from '../hooks/useBackendReadiness.js';
 import { configureApiAuth } from '../services/api.js';
 import { AuthContext } from './authContextValue.js';
 
+let inFlightStartupRefreshPromise = null;
+
+function runSingleFlightRefresh() {
+  if (!inFlightStartupRefreshPromise) {
+    inFlightStartupRefreshPromise = authApi.refresh().finally(() => {
+      inFlightStartupRefreshPromise = null;
+    });
+  }
+  return inFlightStartupRefreshPromise;
+}
+
 export function AuthProvider({ children, onSessionReset }) {
+  const { ensureReady, hasProvider: hasReadinessProvider } = useBackendReadiness();
   const [user, setUser] = useState(null);
   const [accessToken, setAccessToken] = useState(null);
   const [isInitializing, setIsInitializing] = useState(true);
@@ -51,7 +64,16 @@ export function AuthProvider({ children, onSessionReset }) {
 
     async function initializeAuth() {
       try {
-        const response = await authApi.refresh();
+        if (hasReadinessProvider) {
+          const readinessResult = await ensureReady();
+          if (!readinessResult?.ready) {
+            if (!cancelled) {
+              clearSession();
+            }
+            return;
+          }
+        }
+        const response = await runSingleFlightRefresh();
         if (!cancelled && response?.data?.accessToken && response?.data?.user) {
           applySession(response.data.accessToken, response.data.user);
         }
@@ -70,7 +92,7 @@ export function AuthProvider({ children, onSessionReset }) {
     return () => {
       cancelled = true;
     };
-  }, [applySession, clearSession]);
+  }, [applySession, clearSession, ensureReady, hasReadinessProvider]);
 
   const login = useCallback(
     async (credentials) => {
