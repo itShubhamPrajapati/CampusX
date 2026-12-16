@@ -63,12 +63,17 @@ export function SocketProvider({ children }) {
 
     socket.io.on('reconnect', () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
       queryClient.invalidateQueries({ queryKey: ['booking-detail'] });
       queryClient.invalidateQueries({ queryKey: ['handover-status'] });
+      queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['payment-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['payment-refunds'] });
+      queryClient.invalidateQueries({ queryKey: ['deposits'] });
       queryClient.invalidateQueries({ queryKey: ['deposit-detail'] });
       queryClient.invalidateQueries({ queryKey: ['deposit-ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['service-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['service-order-detail'] });
       queryClient.invalidateQueries({ queryKey: ['disputes'] });
     });
 
@@ -135,10 +140,19 @@ export function SocketProvider({ children }) {
     socket.on('payment:updated', (payload) => {
       if (!isFreshEvent(payload)) return;
       queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['deposits'] });
+      queryClient.invalidateQueries({ queryKey: ['service-orders'] });
+      if (payload?.paymentId) {
+        queryClient.invalidateQueries({ queryKey: ['payment-detail', payload.paymentId] });
+        queryClient.invalidateQueries({ queryKey: ['payment-refunds', payload.paymentId] });
+      }
       if (payload?.bookingId) {
         queryClient.invalidateQueries({ queryKey: ['booking-detail', payload.bookingId] });
         queryClient.invalidateQueries({ queryKey: ['deposit-detail', payload.bookingId] });
         queryClient.invalidateQueries({ queryKey: ['deposit-ledger', payload.bookingId] });
+      }
+      if (payload?.serviceOrderId) {
+        queryClient.invalidateQueries({ queryKey: ['service-order-detail', payload.serviceOrderId] });
       }
     });
 
@@ -149,7 +163,6 @@ export function SocketProvider({ children }) {
 
     socket.on('notification:new', () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
     });
 
     socket.on('notification:unread-count', (payload) => {

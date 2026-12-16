@@ -9,6 +9,10 @@ import {
 } from './jobs/expireServiceOrders.job.js';
 import { seedConfiguredCollege } from './modules/colleges/college.service.js';
 import { initSocketServer } from './realtime/socket.js';
+import {
+  startRequestMetricsReporter,
+  stopRequestMetricsReporter,
+} from './utils/requestMetrics.js';
 
 const server = http.createServer(app);
 server.requestTimeout = 30000;
@@ -19,6 +23,7 @@ const io = initSocketServer(server);
 let isShuttingDown = false;
 
 async function bootstrap() {
+  const processStartAt = Date.now();
   const dbResult = await connectDatabase();
 
   if (dbResult.connected) {
@@ -31,8 +36,12 @@ async function bootstrap() {
     startServiceOrderExpiryJob();
   }
 
+  startRequestMetricsReporter();
+
   server.listen(env.PORT, () => {
-    console.info(`[SERVER] CampusX API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+    console.info(
+      `[SERVER] CampusX API listening on http://localhost:${env.PORT} (${env.NODE_ENV}, boot=${Date.now() - processStartAt}ms, dbReady=${dbResult.connected})`
+    );
   });
 }
 
@@ -42,6 +51,7 @@ async function shutdown(signal, exitCode = 0) {
   console.info(`[SERVER] Received ${signal}. Closing server gracefully...`);
   stopBookingExpiryJob();
   stopServiceOrderExpiryJob();
+  stopRequestMetricsReporter();
 
   const forcedExitTimer = setTimeout(() => {
     console.error('[SERVER] Graceful shutdown timeout elapsed; forcing exit.');

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Calendar, CheckCircle2, Package } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link, useParams } from 'react-router-dom';
@@ -14,19 +15,51 @@ import { MockCheckout } from '../features/payments/components/MockCheckout.jsx';
 import { PaymentReceipt } from '../features/payments/components/PaymentReceipt.jsx';
 import { RazorpayCheckoutPanel } from '../features/payments/components/RazorpayCheckoutPanel.jsx';
 import {
+  createCheckoutPaymentsRefetchInterval,
+  createCheckoutTargetRefetchInterval,
   useInitiateCheckoutMutation,
   useMockCompletePaymentMutation,
   useMyPaymentsQuery,
 } from '../features/payments/paymentHooks.js';
 import { useRazorpayCheckoutFlow } from '../features/payments/useRazorpayCheckoutFlow.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { useSocket } from '../hooks/useSocket.js';
 import { formatISTTimestamp } from '../utils/formatters.js';
 
 export function BookingCheckout() {
   const { id } = useParams();
   const { user } = useAuth();
-  const bookingQuery = useBookingDetailsQuery(id);
-  const paymentsQuery = useMyPaymentsQuery({ bookingId: id, limit: 10 }, { enabled: Boolean(id) });
+  const queryClient = useQueryClient();
+  const { isConnected, hasProvider } = useSocket();
+  const shouldFallbackPoll = hasProvider && !isConnected;
+  const paymentsRefetchInterval = useMemo(
+    () => (shouldFallbackPoll ? createCheckoutPaymentsRefetchInterval() : false),
+    [shouldFallbackPoll]
+  );
+  const targetRefetchInterval = useMemo(
+    () =>
+      shouldFallbackPoll
+        ? createCheckoutTargetRefetchInterval({
+            extractStatus: (data) => data?.data?.booking?.status,
+          })
+        : false,
+    [shouldFallbackPoll]
+  );
+
+  const paymentsQuery = useMyPaymentsQuery(
+    { bookingId: id, limit: 10 },
+    {
+      enabled: Boolean(id),
+      refetchInterval: paymentsRefetchInterval,
+    }
+  );
+  const cachedPayments = paymentsQuery.data?.data || [];
+  const hasOpenCachedPayment = cachedPayments.some((p) =>
+    ['CREATED', 'INITIATED', 'PENDING', 'AUTHORIZED'].includes(p.status)
+  );
+  const bookingQuery = useBookingDetailsQuery(id, {
+    refetchInterval: hasOpenCachedPayment ? false : targetRefetchInterval,
+  });
   const initiateMutation = useInitiateCheckoutMutation();
   const completeMutation = useMockCompletePaymentMutation();
 
@@ -34,6 +67,18 @@ export function BookingCheckout() {
     generateIdempotencyKey()
   );
   const [latestCompletedResult, setLatestCompletedResult] = useState(null);
+
+  const booking = bookingQuery.data?.data?.booking;
+  const hasSettledPayment = cachedPayments.some((p) =>
+    ['SUCCEEDED', 'REFUND_PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(p.status)
+  );
+
+  useEffect(() => {
+    if (hasSettledPayment && booking?.status === 'PAYMENT_PENDING') {
+      queryClient.invalidateQueries({ queryKey: ['booking-detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['deposit-detail', id] });
+    }
+  }, [hasSettledPayment, booking?.status, id, queryClient]);
 
   const razorpayFlow = useRazorpayCheckoutFlow({
     onConfirmed: (payload) => {
@@ -60,7 +105,6 @@ export function BookingCheckout() {
     );
   }
 
-  const booking = bookingQuery.data?.data?.booking;
   const payments = paymentsQuery.data?.data || [];
   const succeededPayment =
     latestCompletedResult?.payment?.status === 'SUCCEEDED'

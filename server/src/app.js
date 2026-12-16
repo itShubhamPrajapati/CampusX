@@ -10,6 +10,7 @@ import { notFound } from './middleware/notFound.js';
 import { attachRequestContext } from './middleware/requestContext.js';
 import { sanitizeInput } from './middleware/sanitizeInput.js';
 import { logStructured } from './utils/logger.js';
+import { recordHttpMetric } from './utils/requestMetrics.js';
 import healthRoutes from './modules/health/health.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import userRoutes from './modules/users/user.routes.js';
@@ -106,26 +107,36 @@ app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(cookieParser());
 app.use(sanitizeInput);
 
-// Structured operational request logging (excludes tests and never prints secrets)
-if (env.NODE_ENV !== 'test') {
-  app.use((req, res, next) => {
-    const start = Date.now();
-    res.on('finish', () => {
-      const durationMs = Date.now() - start;
-      if (env.LOG_LEVEL === 'info' || env.LOG_LEVEL === 'debug' || res.statusCode >= 500) {
-        logStructured(res.statusCode >= 500 ? 'error' : 'info', 'http_request', {
-          requestId: req.requestId || null,
-          method: req.method,
-          path: req.originalUrl,
-          statusCode: res.statusCode,
-          durationMs,
-          actorId: req.user?.id || null,
-        });
-      }
+// Structured operational request logging & in-memory metrics (never records bodies, cookies, tokens, or PII)
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const durationMs = Date.now() - start;
+    recordHttpMetric({
+      method: req.method,
+      path: req.originalUrl,
+      statusCode: res.statusCode,
+      durationMs,
     });
-    next();
+    if (env.NODE_ENV === 'test') return;
+    const isHealthProbe = req.originalUrl.startsWith('/api/v1/health');
+    if (
+      res.statusCode >= 500 ||
+      (!isHealthProbe && (env.LOG_LEVEL === 'info' || env.LOG_LEVEL === 'debug')) ||
+      (isHealthProbe && env.LOG_LEVEL === 'debug')
+    ) {
+      logStructured(res.statusCode >= 500 ? 'error' : 'info', 'http_request', {
+        requestId: req.requestId || null,
+        method: req.method,
+        path: req.originalUrl.split('?')[0],
+        statusCode: res.statusCode,
+        durationMs,
+        actorId: req.user?.id || null,
+      });
+    }
   });
-}
+  next();
+});
 
 // Health & readiness endpoints
 app.use('/api/v1/health', healthRoutes);

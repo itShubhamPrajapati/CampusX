@@ -31,7 +31,7 @@ import { rejectReasonSchema } from '../features/auth/authSchemas.js';
 import { formatAcademicYear } from '../features/auth/authUtils.js';
 import { useAdminOverviewAnalyticsQuery } from '../features/admin/adminHooks.js';
 import { AdminStatsGrid } from '../features/admin/components/AdminStatsGrid.jsx';
-import { useApiHealth, useApiReadiness } from '../hooks/useApiHealth.js';
+import { useApiReadiness } from '../hooks/useApiHealth.js';
 import { formatISTTimestamp, formatPaiseToINR } from '../utils/formatters.js';
 
 const STATUS_TABS = [
@@ -48,7 +48,6 @@ export function AdminDashboard() {
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [rejectingStudentId, setRejectingStudentId] = useState(null);
 
-  const health = useApiHealth();
   const readiness = useApiReadiness();
   const overviewQuery = useAdminOverviewAnalyticsQuery({ preset: '30d' });
 
@@ -104,7 +103,6 @@ export function AdminDashboard() {
   });
 
   function refreshAll() {
-    health.refetch();
     readiness.refetch();
     verificationsQuery.refetch();
     overviewQuery.refetch();

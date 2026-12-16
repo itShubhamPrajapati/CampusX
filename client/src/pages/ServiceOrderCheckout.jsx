@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -18,6 +19,8 @@ import { generateIdempotencyKey } from '../features/bookings/bookingSchemas.js';
 import { PaymentReceipt } from '../features/payments/components/PaymentReceipt.jsx';
 import { RazorpayCheckoutPanel } from '../features/payments/components/RazorpayCheckoutPanel.jsx';
 import {
+  createCheckoutPaymentsRefetchInterval,
+  createCheckoutTargetRefetchInterval,
   useMockCompletePaymentMutation,
   useMyPaymentsQuery,
 } from '../features/payments/paymentHooks.js';
@@ -28,6 +31,7 @@ import {
   useServiceOrderDetailsQuery,
 } from '../features/serviceOrders/serviceOrderHooks.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { useSocket } from '../hooks/useSocket.js';
 import { formatISTTimestamp, formatPaiseToINR } from '../utils/formatters.js';
 
 const METHOD_OPTIONS = [
@@ -40,11 +44,37 @@ const METHOD_OPTIONS = [
 export function ServiceOrderCheckout() {
   const { id } = useParams();
   const { user } = useAuth();
-  const orderQuery = useServiceOrderDetailsQuery(id);
+  const queryClient = useQueryClient();
+  const { isConnected, hasProvider } = useSocket();
+  const shouldFallbackPoll = hasProvider && !isConnected;
+  const paymentsRefetchInterval = useMemo(
+    () => (shouldFallbackPoll ? createCheckoutPaymentsRefetchInterval() : false),
+    [shouldFallbackPoll]
+  );
+  const targetRefetchInterval = useMemo(
+    () =>
+      shouldFallbackPoll
+        ? createCheckoutTargetRefetchInterval({
+            extractStatus: (data) => data?.data?.order?.status,
+          })
+        : false,
+    [shouldFallbackPoll]
+  );
+
   const paymentsQuery = useMyPaymentsQuery(
     { targetType: 'SERVICE_ORDER', serviceOrderId: id, limit: 10 },
-    { enabled: Boolean(id) }
+    {
+      enabled: Boolean(id),
+      refetchInterval: paymentsRefetchInterval,
+    }
   );
+  const cachedPayments = paymentsQuery.data?.data || [];
+  const hasOpenCachedPayment = cachedPayments.some((p) =>
+    ['CREATED', 'INITIATED', 'PENDING', 'AUTHORIZED'].includes(p.status)
+  );
+  const orderQuery = useServiceOrderDetailsQuery(id, {
+    refetchInterval: hasOpenCachedPayment ? false : targetRefetchInterval,
+  });
 
   const initiateMutation = useInitiateServiceOrderCheckoutMutation();
   const completeMutation = useMockCompletePaymentMutation();
@@ -52,6 +82,17 @@ export function ServiceOrderCheckout() {
   const [selectedMethod, setSelectedMethod] = useState('MOCK_UPI');
   const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey());
   const [completedResult, setCompletedResult] = useState(null);
+
+  const order = orderQuery.data?.data?.order;
+  const hasSettledPayment = cachedPayments.some((p) =>
+    ['SUCCEEDED', 'REFUND_PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(p.status)
+  );
+
+  useEffect(() => {
+    if (hasSettledPayment && order?.status === 'PAYMENT_PENDING') {
+      queryClient.invalidateQueries({ queryKey: ['service-order-detail', id] });
+    }
+  }, [hasSettledPayment, order?.status, id, queryClient]);
 
   const razorpayFlow = useRazorpayCheckoutFlow({
     onConfirmed: (payload) => {
@@ -78,7 +119,6 @@ export function ServiceOrderCheckout() {
     );
   }
 
-  const order = orderQuery.data?.data?.order;
   const payments = paymentsQuery.data?.data || [];
   const succeededPayment =
     completedResult?.payment?.status === 'SUCCEEDED'

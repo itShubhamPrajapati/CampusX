@@ -17,11 +17,18 @@ export function useReceivedServiceOrdersQuery(params = {}, { enabled = true } = 
   });
 }
 
-export function useServiceOrderDetailsQuery(id, { enabled = true } = {}) {
+export function useServiceOrderDetailsQuery(
+  id,
+  { enabled = true, refetchInterval = false } = {}
+) {
   return useQuery({
     queryKey: ['service-order-detail', id],
     queryFn: () => serviceOrderApi.getOrderDetails(id),
     enabled: Boolean(id) && enabled,
+    staleTime: 5_000,
+    refetchOnWindowFocus: true,
+    refetchInterval,
+    refetchIntervalInBackground: false,
     retry: false,
   });
 }

@@ -27,6 +27,7 @@ export function getReadiness(_req, res) {
   const database = getDatabaseStatus();
 
   if (!database.isReady) {
+    res.set('Retry-After', '5');
     return res.status(503).json({
       success: false,
       message: 'Service is not ready because MongoDB is unavailable.',

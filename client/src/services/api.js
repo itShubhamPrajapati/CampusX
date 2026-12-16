@@ -48,7 +48,22 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+function parseRetryAfterSeconds(headerValue) {
+  if (!headerValue) return null;
+  const numeric = Number(headerValue);
+  if (Number.isFinite(numeric) && numeric >= 0) {
+    return Math.ceil(numeric);
+  }
+  const targetMs = Date.parse(String(headerValue));
+  if (Number.isFinite(targetMs)) {
+    return Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+  }
+  return null;
+}
+
 function normalizeApiError(error) {
+  const retryAfterHeader =
+    error.response?.headers?.['retry-after'] ?? error.response?.headers?.['Retry-After'];
   return {
     status: error.response?.status ?? 0,
     message:
@@ -57,6 +72,7 @@ function normalizeApiError(error) {
       'Unable to reach CampusX API server.',
     code: error.response?.data?.code || 'NETWORK_ERROR',
     errors: error.response?.data?.errors ?? null,
+    retryAfterSeconds: parseRetryAfterSeconds(retryAfterHeader),
   };
 }
 

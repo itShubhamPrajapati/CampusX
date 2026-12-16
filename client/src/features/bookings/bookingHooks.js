@@ -6,6 +6,7 @@ export function useAvailabilityCalendarQuery(itemId, { fromDate, toDate }, { ena
     queryKey: ['rental-availability', itemId, fromDate, toDate],
     queryFn: () => bookingApi.getAvailability(itemId, { fromDate, toDate }),
     enabled: Boolean(itemId && fromDate && toDate) && enabled,
+    staleTime: 5_000,
     retry: false,
   });
 }
@@ -15,6 +16,7 @@ export function useAvailabilityCheckQuery(itemId, { startDate, endDate }, { enab
     queryKey: ['rental-availability-check', itemId, startDate, endDate],
     queryFn: () => bookingApi.checkAvailability(itemId, { startDate, endDate }),
     enabled: Boolean(itemId && startDate && endDate) && enabled,
+    staleTime: 0,
     retry: false,
   });
 }
@@ -40,7 +42,9 @@ export function useBookingDetailsQuery(id, { enabled = true, refetchInterval = f
     queryKey: ['booking-detail', id],
     queryFn: () => bookingApi.getBookingDetails(id),
     enabled: Boolean(id) && enabled,
+    staleTime: 5_000,
     refetchInterval,
+    refetchIntervalInBackground: false,
     retry: false,
   });
 }
