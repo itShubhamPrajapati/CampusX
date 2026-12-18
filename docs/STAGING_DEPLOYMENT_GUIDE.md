@@ -67,10 +67,16 @@ Additional cross-cutting rules:
   COOKIE_SECURE=true
   COOKIE_SAME_SITE=none
 
-  # Mail: Resend HTTPS API required in staging & production (console transport forbidden)
-  EMAIL_PROVIDER=resend
-  EMAIL_FROM=CampusX <no-reply@your-verified-domain.com>
-  RESEND_API_KEY=re_<your_resend_api_key>
+  # Student auth via Firebase Authentication (no Resend domain required when EMAIL_PROVIDER=disabled)
+  STUDENT_AUTH_PROVIDER=firebase
+  FIREBASE_PROJECT_ID=<staging-project-id>
+  FIREBASE_CLIENT_EMAIL=<service-account-email>
+  FIREBASE_PRIVATE_KEY="<private-key-with-escaped-newlines>"
+  FIREBASE_CHECK_REVOKED=true
+
+  # Mail: Firebase sends all student verification & password-reset emails.
+  # Set EMAIL_PROVIDER=disabled in staging/prod when Resend is not configured (console transport forbidden).
+  EMAIL_PROVIDER=disabled
   EMAIL_REQUEST_TIMEOUT_MS=10000
 
   # College Allowlist Seed
@@ -117,14 +123,10 @@ Additional cross-cutting rules:
 3. Visit `https://your-staging-backend.example.com/api/v1/health/ready` -> verify HTTP `200` and `database.isReady: true` against the **dedicated staging Atlas database** (never dev or prod).
 4. Run `npm --prefix server run db:migrate -- --dry-run` against the dedicated staging DB, then inspect `SchemaMigration` and Atlas backup retention.
 5. Confirm Socket.io live badge/messaging connects over HTTPS WSS without CORS errors.
-6. **Transactional Email (Resend HTTPS) Verification:**
-   - **Verified Sender Setup:** In the Resend dashboard, add your sending domain, publish the provided **DKIM** and **SPF** DNS records (plus optional DMARC record), and wait until domain status shows **Verified**. Never rely on `console` mail mode or unverified domains on hosted Render services (`EMAIL_PROVIDER=console` and `ALLOW_CONSOLE_EMAIL=true` are blocked at startup when `APP_ENV=staging|production` or `NODE_ENV=production`).
-   - **Render Secrets Setup:** In Render Web Service **Environment**:
-     - Set `EMAIL_PROVIDER=resend`
-     - Set `EMAIL_FROM=CampusX <no-reply@your-verified-domain.com>`
-     - Set `RESEND_API_KEY=re_...` as a Render secret environment variable (never commit it and never prefix with `VITE_`).
-     - Ensure `CLIENT_URL` is the exact frontend origin URL (used for password reset links and CORS).
-   - **Test Registration OTP Delivery:** Submit the registration form on the deployed frontend with an allowed student email, verify the 6-digit OTP arrives in the inbox (valid 5 minutes, single-use), and verify `/verify-email` succeeds and returns no OTP in the API payload.
-   - **Test Password Reset Delivery:** Submit `/forgot-password`, confirm the single-use reset link arrives in the inbox with the exact `CLIENT_URL` origin (valid 15 minutes), reset the password, and confirm old refresh sessions are revoked.
-   - **Verify Render Logs Contain Zero Secrets/OTPs:** Inspect Render live logs after testing and confirm only structured JSON `email_delivery_sent` / `email_delivery_failed` metadata appears (`provider`, `category`, `requestId`, `status`, `messageId`, `recipientMasked`) — zero `[DEVELOPMENT ONLY - CAMPUSX MAIL]`, zero 6-digit OTPs, zero reset tokens, zero email bodies, zero full recipient emails, and zero `RESEND_API_KEY` values.
+6. **Firebase Student Auth & Disabled Backend Mail Verification:**
+   - **Firebase-Only Student Email Flows:** With `STUDENT_AUTH_PROVIDER=firebase` and `EMAIL_PROVIDER=disabled`, Firebase Authentication handles student registration, verification links, login, and password-reset links directly without Resend credentials or a custom sending domain (`EMAIL_PROVIDER=console` and `ALLOW_CONSOLE_EMAIL=true` remain blocked at startup in `staging` and `production`).
+   - **Email-Dependent Admin Functionality Unavailable Without Resend:** When `EMAIL_PROVIDER=disabled`, Admin/Super Admin password-reset emails (`POST /api/v1/auth/forgot-password` for admin accounts) and outbound email notifications on Student ID approval/rejection are unavailable (`mailService` fails closed without console fallback; Admin password login, TOTP MFA, and in-app verification approvals continue working normally). Configure `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + verified `EMAIL_FROM` only if you want those Admin emails delivered.
+   - **Test Firebase Registration & Verification:** Submit `/register` with an allowed student email, verify Firebase delivers the verification link, open the link, and confirm `/verify-email` completes verification without touching backend mail.
+   - **Test Student Password Reset:** Submit `/forgot-password`, confirm Firebase delivers the reset link, update the password via Firebase's handler, and confirm login succeeds with the new password.
+   - **Verify Render Logs Contain Zero Secrets/PII:** Inspect Render live logs after testing and confirm zero `[LOCAL DEV ONLY - CAMPUSX MAIL]`, zero OTPs, zero reset tokens, zero email bodies, zero full recipient emails, and zero `FIREBASE_PRIVATE_KEY` / `RESEND_API_KEY` values appear.
 7. Execute the full 13-step live staging regression in `docs/PRODUCTION_RELEASE_GATE.md` before any faculty demonstration.

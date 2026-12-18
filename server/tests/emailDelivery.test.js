@@ -215,7 +215,7 @@ describe('Production Email Delivery (Resend HTTPS), OTP Security & Log Safety Su
     });
   });
 
-  it('5. forbids console email transport in staging/production and requires explicit opt-in in local dev', async () => {
+  it('5. forbids console email transport in staging/production, allows disabled email with Firebase student auth, and never falls back to console logging', async () => {
     for (const tier of ['staging', 'production']) {
       expect(() =>
         validateEnvConfig({
@@ -225,7 +225,7 @@ describe('Production Email Delivery (Resend HTTPS), OTP Security & Log Safety Su
           RAZORPAY_MODE: tier === 'staging' ? 'test' : undefined,
           EMAIL_PROVIDER: 'console',
         })
-      ).toThrow(/Console or disabled email delivery is forbidden/);
+      ).toThrow(/Console email delivery is forbidden/);
 
       expect(() =>
         validateEnvConfig({
@@ -238,7 +238,33 @@ describe('Production Email Delivery (Resend HTTPS), OTP Security & Log Safety Su
         })
       ).toThrow(/forbidden/);
 
-      const runtimeService = createMailService({
+      const disabledFirebaseConfig = validateEnvConfig({
+        ...VALID_STAGING_ENV,
+        APP_ENV: tier,
+        PAYMENT_PROVIDER: tier === 'staging' ? 'razorpay' : 'disabled',
+        RAZORPAY_MODE: tier === 'staging' ? 'test' : undefined,
+        STUDENT_AUTH_PROVIDER: 'firebase',
+        EMAIL_PROVIDER: 'disabled',
+        EMAIL_FROM: '',
+        RESEND_API_KEY: '',
+      });
+      expect(disabledFirebaseConfig.EMAIL_PROVIDER).toBe('disabled');
+      expect(disabledFirebaseConfig.STUDENT_AUTH_PROVIDER).toBe('firebase');
+
+      expect(() =>
+        validateEnvConfig({
+          ...VALID_STAGING_ENV,
+          APP_ENV: tier,
+          PAYMENT_PROVIDER: tier === 'staging' ? 'razorpay' : 'disabled',
+          RAZORPAY_MODE: tier === 'staging' ? 'test' : undefined,
+          STUDENT_AUTH_PROVIDER: 'legacy',
+          EMAIL_PROVIDER: 'disabled',
+          EMAIL_FROM: '',
+          RESEND_API_KEY: '',
+        })
+      ).toThrow(/STUDENT_AUTH_PROVIDER=firebase is required/);
+
+      const runtimeConsoleService = createMailService({
         getConfig: () => ({
           NODE_ENV: 'production',
           APP_ENV: tier,
@@ -248,7 +274,7 @@ describe('Production Email Delivery (Resend HTTPS), OTP Security & Log Safety Su
       });
 
       await expect(
-        runtimeService.sendMail({
+        runtimeConsoleService.sendMail({
           to: 'student@campus.ac.in',
           subject: 'Test',
           text: 'Secret 123456',
@@ -258,6 +284,30 @@ describe('Production Email Delivery (Resend HTTPS), OTP Security & Log Safety Su
         statusCode: 500,
         code: 'MAIL_CONFIG_ERROR',
       });
+
+      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const disabledRuntimeService = createMailService({
+        getConfig: () => disabledFirebaseConfig,
+      });
+
+      await expect(
+        disabledRuntimeService.sendPasswordResetEmail({
+          to: 'admin@campus.ac.in',
+          fullName: 'Admin User',
+          resetUrl: 'https://campusx.example.com/reset-password?token=secret-token-xyz',
+        })
+      ).rejects.toMatchObject({
+        statusCode: 500,
+        code: 'MAIL_CONFIG_ERROR',
+      });
+
+      const consoleOutput = [...infoSpy.mock.calls.flat(), ...warnSpy.mock.calls.flat()].join('\n');
+      expect(consoleOutput).not.toContain('secret-token-xyz');
+      expect(consoleOutput).not.toContain('admin@campus.ac.in');
+      expect(consoleOutput).not.toContain('CAMPUSX MAIL');
+      infoSpy.mockRestore();
+      warnSpy.mockRestore();
     }
 
     // Local development rejects console unless ALLOW_CONSOLE_EMAIL=true is explicitly set

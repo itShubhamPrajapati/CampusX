@@ -47,16 +47,25 @@ function isPlaceholderEmailDomain(sender) {
 
 function resolveEffectiveEmailProvider(data) {
   const explicit = data.EMAIL_PROVIDER || data.MAIL_MODE || null;
+  if (explicit) {
+    return explicit;
+  }
+
   const isHosted =
     data.APP_ENV === 'staging' || data.APP_ENV === 'production' || data.NODE_ENV === 'production';
+  const effectiveStudentAuthProvider =
+    data.STUDENT_AUTH_PROVIDER || (data.NODE_ENV === 'test' ? 'legacy' : 'firebase');
 
   if (isHosted) {
-    return explicit || 'resend';
+    if (effectiveStudentAuthProvider === 'firebase' && !data.RESEND_API_KEY) {
+      return 'disabled';
+    }
+    return 'resend';
   }
   if (data.NODE_ENV === 'test') {
-    return explicit || 'console';
+    return 'console';
   }
-  return explicit || 'disabled';
+  return 'disabled';
 }
 
 const booleanStringSchema = (defaultVal) =>
@@ -214,17 +223,25 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
       }
     }
 
+    const effectiveStudentAuthProvider =
+      data.STUDENT_AUTH_PROVIDER || (data.NODE_ENV === 'test' ? 'legacy' : 'firebase');
     const effectiveEmailProvider = resolveEffectiveEmailProvider(data);
     const effectiveEmailFrom = (data.EMAIL_FROM || data.MAIL_FROM || '').trim();
     const isHostedEnv =
       data.APP_ENV === 'staging' || data.APP_ENV === 'production' || data.NODE_ENV === 'production';
 
     if (isHostedEnv) {
-      if (effectiveEmailProvider === 'console' || effectiveEmailProvider === 'disabled') {
+      if (effectiveEmailProvider === 'console') {
         ctx.addIssue({
           code: 'custom',
           path: ['EMAIL_PROVIDER'],
-          message: `Console or disabled email delivery is forbidden in ${data.APP_ENV}; configure EMAIL_PROVIDER=resend with RESEND_API_KEY and EMAIL_FROM`,
+          message: `Console email delivery is forbidden in ${data.APP_ENV}; configure EMAIL_PROVIDER=disabled (when STUDENT_AUTH_PROVIDER=firebase) or EMAIL_PROVIDER=resend with RESEND_API_KEY and EMAIL_FROM`,
+        });
+      } else if (effectiveEmailProvider === 'disabled' && effectiveStudentAuthProvider !== 'firebase') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_PROVIDER'],
+          message: `Disabled email delivery in ${data.APP_ENV} requires STUDENT_AUTH_PROVIDER=firebase, or configure EMAIL_PROVIDER=resend with RESEND_API_KEY and EMAIL_FROM`,
         });
       }
       if (data.ALLOW_CONSOLE_EMAIL) {
@@ -301,9 +318,6 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
         }
       }
     }
-
-    const effectiveStudentAuthProvider =
-      data.STUDENT_AUTH_PROVIDER || (data.NODE_ENV === 'test' ? 'legacy' : 'firebase');
 
     if (isHostedEnv) {
       if (effectiveStudentAuthProvider !== 'firebase') {
@@ -456,13 +470,6 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
           code: 'custom',
           path: ['PAYMENT_PROVIDER'],
           message: 'PAYMENT_PROVIDER=mock is forbidden in production',
-        });
-      }
-      if (effectiveEmailProvider === 'console' || effectiveEmailProvider === 'disabled') {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['EMAIL_PROVIDER'],
-          message: 'Console or disabled email mode is rejected in production; configure resend',
         });
       }
       if (data.IMAGE_STORAGE_PROVIDER === 'local') {

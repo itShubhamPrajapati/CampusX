@@ -648,4 +648,162 @@ describe('Firebase Authentication Migration End-to-End Security & DPDP Suite (Ph
     expect(adminUser._id).toBeTruthy();
     expect(unverifiedStu._id).toBeTruthy();
   });
+
+  it('Phase 6: runs staging Firebase-only student auth with EMAIL_PROVIDER=disabled without Resend or console email fallback while preserving Admin login & MFA', async () => {
+    const stagingFirebaseDisabledMailEnv = validateEnvConfig({
+      NODE_ENV: 'production',
+      APP_ENV: 'staging',
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster.mongodb.net/campusx_staging',
+      CLIENT_URL: 'https://campusx-staging.onrender.com',
+      JWT_ACCESS_SECRET: 'K9xP#mV2qL7zR4wN8cB6tY1hJ5fD3gS9X!',
+      OTP_PEPPER: 'Q8mW4zK2vB9xN6pR3tL7yH5!',
+      STUDENT_AUTH_PROVIDER: 'firebase',
+      FIREBASE_PROJECT_ID: 'campusx-staging-auth',
+      FIREBASE_CLIENT_EMAIL: 'firebase-adminsdk@campusx-staging-auth.iam.gserviceaccount.com',
+      FIREBASE_PRIVATE_KEY: '-----BEGIN PRIVATE KEY-----\\nTESTKEYDATA\\n-----END PRIVATE KEY-----\\n',
+      FIREBASE_CHECK_REVOKED: 'true',
+      EMAIL_PROVIDER: 'disabled',
+      COOKIE_SECURE: 'true',
+      COOKIE_SAME_SITE: 'none',
+      IMAGE_STORAGE_PROVIDER: 'cloudinary',
+      CLOUDINARY_CLOUD_NAME: 'demo',
+      CLOUDINARY_API_KEY: 'demo-key',
+      CLOUDINARY_API_SECRET: 'demo-secret',
+      PAYMENT_PROVIDER: 'razorpay',
+      RAZORPAY_MODE: 'test',
+      RAZORPAY_KEY_ID: 'rzp_test_stage_001',
+      RAZORPAY_KEY_SECRET: 'rzp_test_secret_001',
+      RAZORPAY_WEBHOOK_SECRET: 'rzp_whsec_001',
+    });
+    expect(stagingFirebaseDisabledMailEnv.APP_ENV).toBe('staging');
+    expect(stagingFirebaseDisabledMailEnv.STUDENT_AUTH_PROVIDER).toBe('firebase');
+    expect(stagingFirebaseDisabledMailEnv.EMAIL_PROVIDER).toBe('disabled');
+    expect(stagingFirebaseDisabledMailEnv.RESEND_API_KEY).toBe('');
+
+    const originalEmailProvider = process.env.EMAIL_PROVIDER;
+    const originalMailMode = process.env.MAIL_MODE;
+    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const sendMailSpy = vi.spyOn(mailService, 'sendMail').mockRejectedValue(
+      Object.assign(new Error('Transactional email delivery is not configured.'), {
+        statusCode: 500,
+        code: 'MAIL_CONFIG_ERROR',
+      })
+    );
+
+    try {
+      process.env.EMAIL_PROVIDER = 'disabled';
+      process.env.MAIL_MODE = 'disabled';
+
+      const college = await College.create({
+        name: 'CampusX Firebase Staging College',
+        emailDomains: ['campusx.ac.in'],
+        status: 'ACTIVE',
+      });
+
+      // 1. Firebase Student registration & verification link sync never depend on mailService or Resend
+      registerMockFirebaseToken('fb-no-resend-reg', {
+        uid: 'fb-uid-no-resend-1',
+        email: 'aarav@campusx.ac.in',
+        email_verified: false,
+      });
+
+      const regRes = await request(app)
+        .post('/api/v1/auth/firebase/register')
+        .set('Authorization', 'Bearer fb-no-resend-reg')
+        .send({
+          fullName: 'Aarav Kulkarni',
+          coreNoticeAccepted: true,
+          noticeVersion: '1.0.0',
+          declaredAdult: true,
+        });
+      expect(regRes.status).toBe(201);
+      expect(regRes.body.data.requiresEmailVerification).toBe(true);
+      expect(sendMailSpy).not.toHaveBeenCalled();
+
+      // Sync verified email via Firebase ID token claim without touching backend email
+      registerMockFirebaseToken('fb-no-resend-verified', {
+        uid: 'fb-uid-no-resend-1',
+        email: 'aarav@campusx.ac.in',
+        email_verified: true,
+      });
+      const meRes = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', 'Bearer fb-no-resend-verified');
+      expect(meRes.status).toBe(200);
+      expect(meRes.body.data.user.isEmailVerified).toBe(true);
+      expect(sendMailSpy).not.toHaveBeenCalled();
+
+      // 2. Student Forgot Password skips mailService & PasswordResetToken cleanly (handled by Firebase SDK)
+      const forgotStudentRes = await request(app).post('/api/v1/auth/forgot-password').send({
+        email: 'aarav@campusx.ac.in',
+      });
+      expect(forgotStudentRes.status).toBe(200);
+      expect(sendMailSpy).not.toHaveBeenCalled();
+      expect(await PasswordResetToken.countDocuments({})).toBe(0);
+
+      // 3. Admin login + TOTP MFA + Student ID verification approval remain functional with EMAIL_PROVIDER=disabled
+      const adminUser = await User.create({
+        fullName: 'Staging Admin',
+        email: 'staging.admin@campusx.ac.in',
+        passwordHash: await hashPassword('AdminStrongPass123!'),
+        collegeId: college._id,
+        role: 'ADMIN',
+        emailVerifiedAt: new Date(),
+        verificationStatus: 'VERIFIED',
+        accountStatus: 'ACTIVE',
+      });
+
+      const adminLoginRes = await request(app).post('/api/v1/auth/login').send({
+        email: 'staging.admin@campusx.ac.in',
+        password: 'AdminStrongPass123!',
+      });
+      expect(adminLoginRes.status).toBe(200);
+      const adminToken = adminLoginRes.body.data.accessToken;
+
+      const enrollRes = await request(app)
+        .post('/api/v1/auth/mfa/enroll')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({});
+      expect(enrollRes.status).toBe(200);
+      const totpSecret = enrollRes.body.data.manualSecret;
+      const confirmMfaRes = await request(app)
+        .post('/api/v1/auth/mfa/confirm')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          password: 'AdminStrongPass123!',
+          code: generateTotpCode(totpSecret),
+        });
+      expect(confirmMfaRes.status).toBe(200);
+
+      const mfaChallenge = await request(app).post('/api/v1/auth/login').send({
+        email: 'staging.admin@campusx.ac.in',
+        password: 'AdminStrongPass123!',
+      });
+      expect(mfaChallenge.status).toBe(200);
+      expect(mfaChallenge.body.data.mfaRequired).toBe(true);
+
+      const mfaVerified = await request(app).post('/api/v1/auth/mfa/verify').send({
+        mfaChallengeToken: mfaChallenge.body.data.mfaChallengeToken,
+        code: generateTotpCode(totpSecret),
+      });
+      expect(mfaVerified.status).toBe(200);
+      expect(mfaVerified.body.data.accessToken).toBeTruthy();
+
+      // 4. Admin password reset fails closed (502 EMAIL_DELIVERY_FAILED) with zero orphaned reset token & zero console output
+      const forgotAdminRes = await request(app).post('/api/v1/auth/forgot-password').send({
+        email: adminUser.email,
+      });
+      expect(forgotAdminRes.status).toBe(502);
+      expect(forgotAdminRes.body.code).toBe('EMAIL_DELIVERY_FAILED');
+      expect(await PasswordResetToken.countDocuments({ userId: adminUser._id })).toBe(0);
+
+      const loggedText = infoSpy.mock.calls.flat().join('\n');
+      expect(loggedText).not.toContain('CAMPUSX MAIL');
+      expect(loggedText).not.toContain('aarav@campusx.ac.in');
+      expect(loggedText).not.toContain('staging.admin@campusx.ac.in');
+    } finally {
+      process.env.EMAIL_PROVIDER = originalEmailProvider;
+      process.env.MAIL_MODE = originalMailMode;
+    }
+  });
 });

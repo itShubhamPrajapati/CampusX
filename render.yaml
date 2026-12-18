@@ -44,12 +44,10 @@ services:
         value: 'true'
       - key: COOKIE_SAME_SITE
         value: none
+      # Firebase handles all student verification and password-reset emails.
+      # Set EMAIL_PROVIDER=resend (+ RESEND_API_KEY, EMAIL_FROM) only if Admin email reset/notifications are enabled.
       - key: EMAIL_PROVIDER
-        value: resend
-      - key: EMAIL_FROM
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
+        value: disabled
       - key: EMAIL_REQUEST_TIMEOUT_MS
         value: '10000'
       - key: IMAGE_STORAGE_PROVIDER

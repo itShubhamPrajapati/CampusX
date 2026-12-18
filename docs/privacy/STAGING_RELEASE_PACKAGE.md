@@ -150,8 +150,8 @@ Confirm zero secret reuse from local dev or live academic demo services.
 1. Use a dedicated Cloudinary staging environment or restricted API key/folder (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`).
 2. Confirm `uploader.destroy(...)` succeeds during a staging rental/service image delete and test erasure cleanup (`VendorDeletionTask` for `vendorKey: 'cloudinary'` transitions to `COMPLETED`).
 
-### 4.5 Transactional Email (Resend) & Monitored DPO Mailbox
-1. Configure `EMAIL_PROVIDER=resend`, verified `EMAIL_FROM` domain (SPF/DKIM/DMARC), and `RESEND_API_KEY` for Admin notifications/resets and DPDP notices (student verification links & student password resets are delivered by Firebase Authentication).
+### 4.5 Email Mode (`disabled` vs Optional `resend`) & Monitored DPO Mailbox
+1. For Firebase-only student authentication without purchasing a Resend domain, set `STUDENT_AUTH_PROVIDER=firebase` and `EMAIL_PROVIDER=disabled` (all student verification links & password resets are delivered directly by Firebase Authentication; Admin password-reset emails & approval notification emails remain disabled without console fallback). Optionally configure `EMAIL_PROVIDER=resend`, verified `EMAIL_FROM` domain (SPF/DKIM/DMARC), and `RESEND_API_KEY` if Admin email resets/notifications are needed.
 2. Configure `DPDP_DPO_EMAIL` to a **monitored staging/governance email inbox** (not `privacy@campusx.local`) and `DPDP_DPO_NAME`.
 
 ### 4.7 Firebase Staging Smoke Test Runbook (Manual Verification Required)

@@ -80,13 +80,13 @@ npm run seed:demo
 ## 7. Forgot & Reset Password
 
 - **Students (`STUDENT`):** `ForgotPassword.jsx` calls Firebase `sendPasswordResetEmail` (with Email Enumeration Protection enabled) and `POST /api/v1/auth/forgot-password` skips token generation for students so `PasswordResetToken` and `passwordHash` are never created or altered. Reset links route through Firebase's hosted secure reset handler and invalidate old Firebase sessions.
-- **Administrators (`ADMIN` / `SUPER_ADMIN`):** Continue using CampusX's `PasswordResetToken` (15-minute expiry, Resend HTTPS delivery) and `/reset-password?token=...`, which revokes all active `RefreshSession` records on completion.
+- **Administrators (`ADMIN` / `SUPER_ADMIN`):** Continue using CampusX's `PasswordResetToken` (15-minute expiry) and `/reset-password?token=...`, which revokes all active `RefreshSession` records on completion. Note: Admin forgot-password email delivery (and Admin student-verification decision notification emails) require configuring an optional transactional email provider such as `EMAIL_PROVIDER=resend` (`RESEND_API_KEY` + verified `EMAIL_FROM`); when `EMAIL_PROVIDER=disabled`, those outbound admin emails are unavailable while Admin password login, TOTP MFA, and approval actions remain fully functional.
 
 ---
 
 ## 8. Environment Variables
 
-See [server/.env.example](../server/.env.example) and [client/.env.example](../client/.env.example). Hosted `staging` and `production` environments require `STUDENT_AUTH_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_CHECK_REVOKED=true`, `EMAIL_PROVIDER=resend` (`RESEND_API_KEY` + `EMAIL_FROM`), `JWT_ACCESS_SECRET`, `OTP_PEPPER`, and `COOKIE_SECURE=true`, and forbid `FIREBASE_AUTH_EMULATOR_HOST` and console email delivery.
+See [server/.env.example](../server/.env.example) and [client/.env.example](../client/.env.example). Hosted `staging` and `production` environments require `STUDENT_AUTH_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_CHECK_REVOKED=true`, `JWT_ACCESS_SECRET`, `OTP_PEPPER`, and `COOKIE_SECURE=true`, and forbid `FIREBASE_AUTH_EMULATOR_HOST` and console email delivery (`EMAIL_PROVIDER=console` / `ALLOW_CONSOLE_EMAIL=true`). With `STUDENT_AUTH_PROVIDER=firebase`, hosted environments allow `EMAIL_PROVIDER=disabled` without Resend credentials (optional `EMAIL_PROVIDER=resend` with `RESEND_API_KEY` + `EMAIL_FROM` is only required if Admin password-reset or Admin notification emails are enabled).
 
 ---
 
