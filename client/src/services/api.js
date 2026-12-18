@@ -27,6 +27,7 @@ export function configureApiAuth(bridge) {
 const SKIP_REFRESH_PATHS = [
   '/auth/login',
   '/auth/register',
+  '/auth/firebase/register',
   '/auth/refresh',
   '/auth/verify-email',
   '/auth/resend-verification',

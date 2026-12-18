@@ -65,6 +65,17 @@ export function Login() {
         setMfaCode('');
         return;
       }
+      if (response?.data?.linkPendingVerification) {
+        toast('Please verify your college email link to complete account linking.');
+        navigate('/verify-email', {
+          replace: true,
+          state: {
+            email: response?.data?.user?.email || values.email.trim().toLowerCase(),
+            linkPendingVerification: true,
+          },
+        });
+        return;
+      }
       const loggedInUser = response?.data?.user;
       toast.success(`Welcome back, ${loggedInUser?.fullName || 'Student'}!`);
 

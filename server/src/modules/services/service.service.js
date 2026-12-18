@@ -9,6 +9,8 @@ import {
 import { storageService } from '../../services/storage/storage.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { getEffectivePlatformSettings } from '../admin/platformSettings.service.js';
+import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
+import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 
 const SAFE_PROVIDER_POPULATE = 'fullName department academicYear profileImage';
 
@@ -74,6 +76,12 @@ export async function createServiceListing(user, payload) {
       'COLLEGE_MEMBERSHIP_REQUIRED'
     );
   }
+
+  await assertConsentNotWithdrawn(
+    user.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transaction consent is currently withdrawn. Re-enable it in Privacy Center to create service listings.'
+  );
 
   const service = await Service.create({
     providerId: user.id,

@@ -1,6 +1,7 @@
 import { User } from '../../models/User.js';
 import { mailService } from '../../services/mail/mail.service.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { logStructured } from '../../utils/logger.js';
 import { recordAuditLog } from './adminAudit.service.js';
 import { applyScopeMatch, resolveAdminCollegeScope } from './adminScope.js';
 
@@ -143,7 +144,11 @@ export async function approveStudentVerification({ adminId, adminUser = null, us
         'Your CampusX student verification has been approved! You now have access to verified student features.',
     });
   } catch (err) {
-    console.warn('[MAIL] Approval notification failed:', err.message);
+    logStructured('warn', 'account_notification_mail_failed', {
+      category: 'account_notification',
+      action: 'STUDENT_VERIFICATION_APPROVED',
+      code: err?.code || 'EMAIL_DELIVERY_FAILED',
+    });
   }
 
   return formatAdminVerificationItem(student);
@@ -194,7 +199,11 @@ export async function rejectStudentVerification({ adminId, adminUser = null, use
       reason: student.verificationRejectionReason,
     });
   } catch (err) {
-    console.warn('[MAIL] Rejection notification failed:', err.message);
+    logStructured('warn', 'account_notification_mail_failed', {
+      category: 'account_notification',
+      action: 'STUDENT_VERIFICATION_REJECTED',
+      code: err?.code || 'EMAIL_DELIVERY_FAILED',
+    });
   }
 
   return formatAdminVerificationItem(student);

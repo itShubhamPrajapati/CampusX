@@ -6,6 +6,14 @@ export const authApi = {
     return res.data;
   },
 
+  async firebaseRegister(payload = {}, firebaseIdToken = null) {
+    const config = firebaseIdToken
+      ? { headers: { Authorization: `Bearer ${firebaseIdToken}` } }
+      : undefined;
+    const res = await api.post('/auth/firebase/register', payload, config);
+    return res.data;
+  },
+
   async verifyEmail(payload) {
     const res = await api.post('/auth/verify-email', payload);
     return res.data;
@@ -61,8 +69,11 @@ export const authApi = {
     return res.data;
   },
 
-  async getMe() {
-    const res = await api.get('/auth/me');
+  async getMe(overrideToken = null) {
+    const config = overrideToken
+      ? { headers: { Authorization: `Bearer ${overrideToken}` } }
+      : undefined;
+    const res = await api.get('/auth/me', config);
     return res.data;
   },
 

@@ -36,9 +36,21 @@ const userSchema = new mongoose.Schema(
       unique: true,
       match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address'],
     },
+    firebaseUid: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+    authProvider: {
+      type: String,
+      enum: ['legacy', 'firebase'],
+      default: 'legacy',
+    },
     passwordHash: {
       type: String,
-      required: true,
+      required: function () {
+        return this.authProvider !== 'firebase';
+      },
       select: false,
     },
     collegeId: {
@@ -135,12 +147,93 @@ const userSchema = new mongoose.Schema(
         default: null,
       },
     },
+    privacyPermissions: {
+      canManagePrivacyRequests: {
+        type: Boolean,
+        default: false,
+      },
+      canManageIncidents: {
+        type: Boolean,
+        default: false,
+      },
+      canManageRetention: {
+        type: Boolean,
+        default: false,
+      },
+      canViewSensitivePrivacyData: {
+        type: Boolean,
+        default: false,
+      },
+    },
+    ageDeclaration: {
+      declaredAdult: {
+        type: Boolean,
+        default: null,
+      },
+      declaredAt: {
+        type: Date,
+        default: null,
+      },
+      ageVerificationStatus: {
+        type: String,
+        enum: [
+          'UNDECLARED',
+          'SELF_DECLARED_ADULT',
+          'CHILD_PENDING_PARENTAL_CONSENT',
+          'PARENT_VERIFIED',
+          'BLOCKED_UNDER_18',
+        ],
+        default: 'UNDECLARED',
+      },
+    },
+    privacyPreferences: {
+      essentialNoticeVersion: {
+        type: String,
+        trim: true,
+        default: null,
+      },
+      deletionStatus: {
+        type: String,
+        enum: ['ACTIVE', 'DELETION_REQUESTED', 'LEGAL_HOLD', 'ANONYMIZED'],
+        default: 'ACTIVE',
+      },
+      deletedAt: {
+        type: Date,
+        default: null,
+      },
+      anonymizedAt: {
+        type: Date,
+        default: null,
+      },
+      legalHold: {
+        active: {
+          type: Boolean,
+          default: false,
+        },
+        reason: {
+          type: String,
+          trim: true,
+          maxlength: 500,
+          default: '',
+        },
+        placedAt: {
+          type: Date,
+          default: null,
+        },
+        placedById: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          default: null,
+        },
+      },
+    },
   },
   {
     timestamps: true,
   }
 );
 
+userSchema.index({ firebaseUid: 1 }, { unique: true, sparse: true });
 userSchema.index(
   { collegeId: 1, studentId: 1 },
   {
@@ -158,6 +251,15 @@ export function sanitizeUser(userDoc) {
   const mfaEnabled = Boolean(obj.mfa?.enabled);
   const mfaEnrolledAt = obj.mfa?.enrolledAt || null;
   delete obj.mfa;
+
+  const isSuperAdmin = obj.role === 'SUPER_ADMIN';
+  const rawPerms = obj.privacyPermissions || {};
+  const privacyPermissions = {
+    canManagePrivacyRequests: isSuperAdmin || Boolean(rawPerms.canManagePrivacyRequests),
+    canManageIncidents: isSuperAdmin || Boolean(rawPerms.canManageIncidents),
+    canManageRetention: isSuperAdmin || Boolean(rawPerms.canManageRetention),
+    canViewSensitivePrivacyData: isSuperAdmin || Boolean(rawPerms.canViewSensitivePrivacyData),
+  };
 
   return {
     id: String(obj._id),
@@ -177,6 +279,8 @@ export function sanitizeUser(userDoc) {
     academicYear: obj.academicYear ?? null,
     profileImage: obj.profileImage ?? null,
     role: obj.role,
+    authProvider: obj.authProvider || 'legacy',
+    hasFirebaseIdentity: Boolean(obj.firebaseUid),
     emailVerifiedAt: obj.emailVerifiedAt ?? null,
     isEmailVerified: Boolean(obj.emailVerifiedAt),
     verificationStatus: obj.verificationStatus,
@@ -186,6 +290,18 @@ export function sanitizeUser(userDoc) {
     verificationRejectionReason: obj.verificationRejectionReason ?? null,
     mfaEnabled,
     mfaEnrolledAt,
+    privacyPermissions,
+    ageDeclaration: {
+      declaredAdult: obj.ageDeclaration?.declaredAdult ?? null,
+      declaredAt: obj.ageDeclaration?.declaredAt ?? null,
+      ageVerificationStatus: obj.ageDeclaration?.ageVerificationStatus || 'UNDECLARED',
+    },
+    privacyPreferences: {
+      essentialNoticeVersion: obj.privacyPreferences?.essentialNoticeVersion ?? null,
+      deletionStatus: obj.privacyPreferences?.deletionStatus || 'ACTIVE',
+      legalHoldActive: Boolean(obj.privacyPreferences?.legalHold?.active),
+      anonymizedAt: obj.privacyPreferences?.anonymizedAt ?? null,
+    },
     createdAt: obj.createdAt,
     updatedAt: obj.updatedAt,
   };

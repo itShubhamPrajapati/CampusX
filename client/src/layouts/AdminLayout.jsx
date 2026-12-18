@@ -56,6 +56,7 @@ const ADMIN_SECTIONS = [
       { to: '/admin/transactions', label: 'Transactions Oversight', icon: Receipt },
       { to: '/admin/disputes', label: 'Dispute Resolution', icon: ShieldAlert },
       { to: '/admin/moderation', label: 'Reports & Moderation', icon: Flag },
+      { to: '/admin/privacy', label: 'Privacy & DPDP Compliance', icon: ShieldCheck },
     ],
   },
   {

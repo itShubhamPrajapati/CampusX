@@ -1,10 +1,12 @@
 process.env.NODE_ENV = 'test';
 process.env.APP_ENV = 'development';
+process.env.CLIENT_URL = 'http://localhost:5173';
 process.env.MONGODB_URI = '';
 process.env.JWT_ACCESS_SECRET =
   process.env.JWT_ACCESS_SECRET || 'test_campusx_jwt_access_key_9f8e7d6c5b4a32109876';
 process.env.OTP_PEPPER =
   process.env.OTP_PEPPER || 'test_campusx_otp_pepper_9182736455';
+process.env.EMAIL_PROVIDER = 'console';
 process.env.MAIL_MODE = 'console';
 process.env.COOKIE_SECURE = 'false';
 process.env.COOKIE_SAME_SITE = 'lax';

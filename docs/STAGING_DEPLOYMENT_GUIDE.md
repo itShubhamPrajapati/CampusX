@@ -67,13 +67,11 @@ Additional cross-cutting rules:
   COOKIE_SECURE=true
   COOKIE_SAME_SITE=none
 
-  # Mail: configure SMTP or 'console' for staging log inspection
-  MAIL_MODE=smtp
-  MAIL_FROM=no-reply@your-domain.com
-  SMTP_HOST=smtp.example.com
-  SMTP_PORT=587
-  SMTP_USER=<smtp-user>
-  SMTP_PASS=<smtp-pass>
+  # Mail: Resend HTTPS API required in staging & production (console transport forbidden)
+  EMAIL_PROVIDER=resend
+  EMAIL_FROM=CampusX <no-reply@your-verified-domain.com>
+  RESEND_API_KEY=re_<your_resend_api_key>
+  EMAIL_REQUEST_TIMEOUT_MS=10000
 
   # College Allowlist Seed
   DEMO_COLLEGE_NAME=CampusX Demo College
@@ -119,4 +117,14 @@ Additional cross-cutting rules:
 3. Visit `https://your-staging-backend.example.com/api/v1/health/ready` -> verify HTTP `200` and `database.isReady: true` against the **dedicated staging Atlas database** (never dev or prod).
 4. Run `npm --prefix server run db:migrate -- --dry-run` against the dedicated staging DB, then inspect `SchemaMigration` and Atlas backup retention.
 5. Confirm Socket.io live badge/messaging connects over HTTPS WSS without CORS errors.
-6. Execute the full 13-step live staging regression in `docs/PRODUCTION_RELEASE_GATE.md` before any faculty demonstration.
+6. **Transactional Email (Resend HTTPS) Verification:**
+   - **Verified Sender Setup:** In the Resend dashboard, add your sending domain, publish the provided **DKIM** and **SPF** DNS records (plus optional DMARC record), and wait until domain status shows **Verified**. Never rely on `console` mail mode or unverified domains on hosted Render services (`EMAIL_PROVIDER=console` and `ALLOW_CONSOLE_EMAIL=true` are blocked at startup when `APP_ENV=staging|production` or `NODE_ENV=production`).
+   - **Render Secrets Setup:** In Render Web Service **Environment**:
+     - Set `EMAIL_PROVIDER=resend`
+     - Set `EMAIL_FROM=CampusX <no-reply@your-verified-domain.com>`
+     - Set `RESEND_API_KEY=re_...` as a Render secret environment variable (never commit it and never prefix with `VITE_`).
+     - Ensure `CLIENT_URL` is the exact frontend origin URL (used for password reset links and CORS).
+   - **Test Registration OTP Delivery:** Submit the registration form on the deployed frontend with an allowed student email, verify the 6-digit OTP arrives in the inbox (valid 5 minutes, single-use), and verify `/verify-email` succeeds and returns no OTP in the API payload.
+   - **Test Password Reset Delivery:** Submit `/forgot-password`, confirm the single-use reset link arrives in the inbox with the exact `CLIENT_URL` origin (valid 15 minutes), reset the password, and confirm old refresh sessions are revoked.
+   - **Verify Render Logs Contain Zero Secrets/OTPs:** Inspect Render live logs after testing and confirm only structured JSON `email_delivery_sent` / `email_delivery_failed` metadata appears (`provider`, `category`, `requestId`, `status`, `messageId`, `recipientMasked`) — zero `[DEVELOPMENT ONLY - CAMPUSX MAIL]`, zero 6-digit OTPs, zero reset tokens, zero email bodies, zero full recipient emails, and zero `RESEND_API_KEY` values.
+7. Execute the full 13-step live staging regression in `docs/PRODUCTION_RELEASE_GATE.md` before any faculty demonstration.

@@ -1,8 +1,7 @@
 import { Server } from 'socket.io';
 import { env } from '../config/env.js';
-import { User, sanitizeUser } from '../models/User.js';
+import { resolveAuthenticatedToken } from '../middleware/authenticate.js';
 import * as chatService from '../modules/chat/chat.service.js';
-import { verifyAccessToken } from '../utils/crypto.js';
 import { setIO } from './socketEmitter.js';
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
@@ -56,7 +55,7 @@ export function initSocketServer(httpServer) {
     },
   });
 
-  // Authenticate every socket connection via verified JWT access token
+  // Authenticate every socket connection via dual-auth resolver (Firebase Student ID token OR Admin CampusX JWT)
   io.use(async (socket, next) => {
     try {
       const token = extractSocketToken(socket);
@@ -64,26 +63,20 @@ export function initSocketServer(httpServer) {
         return next(new Error('AUTHENTICATION_REQUIRED'));
       }
 
-      let payload;
-      try {
-        payload = verifyAccessToken(token);
-      } catch {
-        return next(new Error('INVALID_OR_EXPIRED_TOKEN'));
-      }
-
-      if (payload?.type !== 'access' || !payload?.sub) {
-        return next(new Error('INVALID_OR_EXPIRED_TOKEN'));
-      }
-
-      const user = await User.findById(payload.sub).populate('collegeId', 'name status');
+      const resolved = await resolveAuthenticatedToken(token);
+      const user = resolved.user;
       if (!user || user.accountStatus !== 'ACTIVE') {
         return next(new Error('ACCOUNT_NOT_ACTIVE'));
       }
+      if (user.role === 'STUDENT' && !user.isEmailVerified) {
+        return next(new Error('EMAIL_NOT_VERIFIED'));
+      }
 
-      socket.data.user = sanitizeUser(user);
+      socket.data.user = user;
+      socket.data.authType = resolved.authType;
       return next();
-    } catch {
-      return next(new Error('SOCKET_AUTH_FAILED'));
+    } catch (err) {
+      return next(new Error(err?.code || 'SOCKET_AUTH_FAILED'));
     }
   });
 

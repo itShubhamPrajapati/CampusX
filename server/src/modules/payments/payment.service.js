@@ -28,7 +28,11 @@ const SAFE_SERVICE_ORDER_POPULATE =
   'orderNumber status serviceTitleSnapshot serviceCategorySnapshot priceSnapshot deliveryDaysSnapshot expectedDeliveryAt serviceId';
 const SAFE_ITEM_POPULATE = 'title category pickupLocation images';
 const SAFE_SERVICE_POPULATE = 'title category thumbnail galleryImages';
-const SAFE_USER_POPULATE = 'fullName email department academicYear';
+import { assertAdminCollegeScopeMatch } from '../admin/adminScope.js';
+import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
+import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
+
+const SAFE_USER_POPULATE = 'fullName department academicYear';
 
 function computeServiceOrderCheckoutFingerprint({
   serviceOrderId,
@@ -81,6 +85,12 @@ export async function initiateBookingCheckout({
   paymentMethod = 'MOCK_UPI',
   idempotencyKey = null,
 }) {
+  await assertConsentNotWithdrawn(
+    renterUser.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transaction consent is currently withdrawn. Re-enable it in Privacy Center before initiating payment.'
+  );
+
   const activeProviderName = resolveActivePaymentProviderName();
   if (activeProviderName === 'RAZORPAY') {
     return initiateRazorpayBookingCheckout({ renterUser, bookingId, idempotencyKey });
@@ -287,6 +297,12 @@ export async function initiateServiceOrderCheckout({
   paymentMethod = 'MOCK_UPI',
   idempotencyKey = null,
 }) {
+  await assertConsentNotWithdrawn(
+    buyerUser.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transaction consent is currently withdrawn. Re-enable it in Privacy Center before initiating payment.'
+  );
+
   const activeProviderName = resolveActivePaymentProviderName();
   if (activeProviderName === 'RAZORPAY') {
     return initiateRazorpayServiceOrderCheckout({ buyerUser, serviceOrderId, idempotencyKey });
@@ -915,16 +931,11 @@ export async function getPaymentById(user, paymentId) {
     );
   }
 
-  if (
-    user.role === 'ADMIN' &&
-    !isParticipant &&
-    user.collegeId &&
-    payment.collegeId.toString() !== user.collegeId.toString()
-  ) {
-    throw new ApiError(
-      403,
-      'Admins can only inspect payment records within their own campus.',
-      'COLLEGE_SCOPE_DENIED'
+  if (user.role === 'ADMIN' && !isParticipant) {
+    assertAdminCollegeScopeMatch(
+      user,
+      payment.collegeId,
+      'Admins can only inspect payment records within their own campus.'
     );
   }
 

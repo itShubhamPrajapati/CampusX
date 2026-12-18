@@ -25,6 +25,15 @@ export const registerSchema = z
     password: strongPasswordSchema,
     confirmPassword: z.string().min(1, 'Please confirm your password'),
     termsAccepted: z.boolean().optional(),
+    coreNoticeAccepted: z.boolean().optional(),
+    noticeVersion: z.string().trim().min(1).max(40).optional(),
+    declaredAdult: z.boolean().optional(),
+    optionalConsents: z
+      .object({
+        publicReputationProfile: z.boolean().optional().default(false),
+        platformUpdatesEmail: z.boolean().optional().default(false),
+      })
+      .optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',
@@ -74,6 +83,24 @@ export const confirmMfaEnrollmentSchema = z.object({
 export const disableMfaSchema = z.object({
   password: z.string().min(1, 'Current password is required').max(128),
   code: z.string().trim().min(6, 'Enter a 6-digit authenticator code or recovery code').max(32),
+});
+
+export const firebaseRegisterSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Full name must be at least 2 characters')
+    .max(100, 'Full name must not exceed 100 characters')
+    .optional(),
+  coreNoticeAccepted: z.boolean().optional(),
+  noticeVersion: z.string().trim().min(1).max(40).optional(),
+  declaredAdult: z.boolean().optional(),
+  optionalConsents: z
+    .object({
+      publicReputationProfile: z.boolean().optional().default(false),
+      platformUpdatesEmail: z.boolean().optional().default(false),
+    })
+    .optional(),
 });
 
 export const verifyMfaLoginSchema = z.object({

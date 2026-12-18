@@ -31,6 +31,8 @@ import notificationRoutes from './modules/notifications/notification.routes.js';
 import reviewRoutes from './modules/reviews/review.routes.js';
 import reportRoutes from './modules/reports/report.routes.js';
 import platformSettingsRoutes from './modules/admin/platformSettings.routes.js';
+import privacyRoutes from './modules/privacy/privacy.routes.js';
+import adminPrivacyRoutes from './modules/privacy/adminPrivacy.routes.js';
 import { UPLOADS_ROOT_DIR } from './services/storage/local.provider.js';
 
 const app = express();
@@ -152,6 +154,8 @@ app.use('/api/v1/auth', noStoreCache, authRoutes);
 app.use('/api/v1/users', noStoreCache, userRoutes);
 app.use('/api/v1/colleges', collegeRoutes);
 app.use('/api/v1/admin', noStoreCache, adminRoutes);
+app.use('/api/v1/admin/privacy', noStoreCache, adminPrivacyRoutes);
+app.use('/api/v1/privacy', noStoreCache, privacyRoutes);
 app.use('/api/v1/rentals', rentalRoutes);
 app.use('/api/v1/bookings', noStoreCache, bookingRoutes);
 app.use('/api/v1/payments', noStoreCache, paymentRoutes);

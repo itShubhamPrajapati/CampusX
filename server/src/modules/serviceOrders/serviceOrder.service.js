@@ -8,8 +8,11 @@ import { storageService } from '../../services/storage/storage.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { resolveCampusTimeZone } from '../../utils/dateHelpers.js';
 import { runInTransaction } from '../../utils/transaction.js';
+import { assertAdminCollegeScopeMatch } from '../admin/adminScope.js';
 import { createAndEmitNotification } from '../notifications/notification.service.js';
 import { NOTIFICATION_TYPE } from '../notifications/notificationTypes.js';
+import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
+import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 
 const SAFE_USER_POPULATE = 'fullName department academicYear profileImage';
 const SAFE_SERVICE_POPULATE = 'title category thumbnail galleryImages status';
@@ -51,6 +54,12 @@ export async function createServiceOrder({
       'COLLEGE_MEMBERSHIP_REQUIRED'
     );
   }
+
+  await assertConsentNotWithdrawn(
+    buyerUser.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transaction consent is currently withdrawn. Re-enable it in Privacy Center to order services.'
+  );
 
   const cleanKey =
     typeof idempotencyKey === 'string' && idempotencyKey.trim()
@@ -269,17 +278,11 @@ export async function getServiceOrderById(user, orderId) {
     );
   }
 
-  if (
-    user.role === 'ADMIN' &&
-    user.id !== buyerStr &&
-    user.id !== providerStr &&
-    user.collegeId &&
-    order.collegeId.toString() !== user.collegeId.toString()
-  ) {
-    throw new ApiError(
-      403,
-      'Admins can only inspect service orders within their own college.',
-      'COLLEGE_SCOPE_DENIED'
+  if (user.role === 'ADMIN' && user.id !== buyerStr && user.id !== providerStr) {
+    assertAdminCollegeScopeMatch(
+      user,
+      order.collegeId,
+      'Admins can only inspect service orders within their own college.'
     );
   }
 

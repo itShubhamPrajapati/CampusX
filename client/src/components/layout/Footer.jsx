@@ -62,6 +62,16 @@ export function Footer() {
                     Admin Console
                   </Link>
                 </li>
+                <li>
+                  <Link to="/privacy" className="inline-block py-0.5 hover:text-primary">
+                    Privacy Notice (DPDP)
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/dashboard/privacy" className="inline-block py-0.5 hover:text-primary">
+                    Privacy Center
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>

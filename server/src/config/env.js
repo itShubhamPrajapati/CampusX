@@ -17,11 +17,46 @@ const WEAK_SECRET_PATTERNS = [
   'campusx-secret',
   'jwt-secret',
   'dev-secret',
+  'your_api_key',
+  'replace_me',
 ];
 
 function isWeakSecret(value) {
   const normalized = value.trim().toLowerCase();
   return WEAK_SECRET_PATTERNS.some((pattern) => normalized === pattern || normalized.includes(pattern));
+}
+
+function extractSenderEmail(sender) {
+  const trimmed = String(sender || '').trim();
+  if (!trimmed) return '';
+  const angleMatch = trimmed.match(/^[^<>]*<\s*([^<>]+)\s*>$/);
+  return (angleMatch ? angleMatch[1] : trimmed).trim().toLowerCase();
+}
+
+function isValidEmailSender(sender) {
+  const email = extractSenderEmail(sender);
+  if (!email) return false;
+  return z.string().email().safeParse(email).success;
+}
+
+function isPlaceholderEmailDomain(sender) {
+  const email = extractSenderEmail(sender);
+  const domain = email.split('@')[1] || '';
+  return domain === 'localhost' || domain.endsWith('.local') || domain.endsWith('.invalid');
+}
+
+function resolveEffectiveEmailProvider(data) {
+  const explicit = data.EMAIL_PROVIDER || data.MAIL_MODE || null;
+  const isHosted =
+    data.APP_ENV === 'staging' || data.APP_ENV === 'production' || data.NODE_ENV === 'production';
+
+  if (isHosted) {
+    return explicit || 'resend';
+  }
+  if (data.NODE_ENV === 'test') {
+    return explicit || 'console';
+  }
+  return explicit || 'disabled';
 }
 
 const booleanStringSchema = (defaultVal) =>
@@ -57,6 +92,13 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
       ),
     CLIENT_URL: z.string().trim().min(1).default('http://localhost:5173'),
 
+    STUDENT_AUTH_PROVIDER: z.enum(['firebase', 'legacy']).optional(),
+    FIREBASE_PROJECT_ID: z.string().trim().optional().default(''),
+    FIREBASE_CLIENT_EMAIL: z.string().trim().optional().default(''),
+    FIREBASE_PRIVATE_KEY: z.string().trim().optional().default(''),
+    FIREBASE_CHECK_REVOKED: booleanStringSchema('true'),
+    FIREBASE_AUTH_EMULATOR_HOST: z.string().trim().optional().default(''),
+
     JWT_ACCESS_SECRET: z.string().trim().optional().default(''),
     JWT_ACCESS_EXPIRES_IN: z.string().trim().min(2).default('15m'),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
@@ -67,7 +109,12 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
     OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
     PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
 
-    MAIL_MODE: z.enum(['console', 'smtp']).default('console'),
+    EMAIL_PROVIDER: z.enum(['console', 'resend', 'smtp', 'disabled']).optional(),
+    EMAIL_FROM: z.string().trim().optional().default(''),
+    RESEND_API_KEY: z.string().trim().optional().default(''),
+    EMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(10000),
+    ALLOW_CONSOLE_EMAIL: booleanStringSchema('false'),
+    MAIL_MODE: z.enum(['console', 'smtp']).optional(),
     MAIL_FROM: z.string().trim().optional().default(''),
     SMTP_HOST: z.string().trim().optional().default(''),
     SMTP_PORT: optionalPortSchema,
@@ -127,6 +174,24 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
 
     SOCKET_MESSAGE_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(5).max(300).default(30),
     REVIEW_EDIT_WINDOW_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
+
+    // India DPDP Act 2023 + Rules 2025 configuration & feature flags
+    DPDP_DPO_NAME: z.string().trim().min(2).max(120).default('CampusX Privacy & Grievance Officer'),
+    DPDP_DPO_EMAIL: z.string().trim().email().default('privacy@campusx.local'),
+    DPDP_GRIEVANCE_SLA_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    DPDP_RIGHTS_SLA_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    DPDP_BREACH_DPBI_HOURS: z.coerce.number().int().min(1).max(72).default(72),
+    DPDP_SECURITY_LOG_RETENTION_DAYS: z.coerce.number().int().min(365).max(3650).default(365),
+    DPDP_INACTIVITY_ERASURE_DAYS: z.coerce.number().int().min(90).max(3650).default(1095),
+    DPDP_ERASURE_PRE_NOTICE_HOURS: z.coerce.number().int().min(24).max(168).default(48),
+    DPDP_CHILDREN_MODE_ENABLED: booleanStringSchema('false'),
+    DPDP_ALLOW_UNDER_18_REGISTRATION: booleanStringSchema('false'),
+    DPDP_REQUIRE_SIGNUP_PRIVACY: booleanStringSchema(
+      defaultAppEnv === 'development' ? 'false' : 'true'
+    ),
+    DPDP_CONSENT_MANAGER_INTEGRATION_ENABLED: booleanStringSchema('false'),
+    DPDP_REGIONAL_LANGUAGE_UI_ENABLED: booleanStringSchema('false'),
+    DPDP_AUTO_RETENTION_JOB_ENABLED: booleanStringSchema('false'),
   })
   .superRefine((data, ctx) => {
     if (data.JWT_ACCESS_SECRET) {
@@ -149,16 +214,132 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
       }
     }
 
-    if (data.MAIL_MODE === 'smtp') {
-      const requiredSmtp = ['MAIL_FROM', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'];
+    const effectiveEmailProvider = resolveEffectiveEmailProvider(data);
+    const effectiveEmailFrom = (data.EMAIL_FROM || data.MAIL_FROM || '').trim();
+    const isHostedEnv =
+      data.APP_ENV === 'staging' || data.APP_ENV === 'production' || data.NODE_ENV === 'production';
+
+    if (isHostedEnv) {
+      if (effectiveEmailProvider === 'console' || effectiveEmailProvider === 'disabled') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_PROVIDER'],
+          message: `Console or disabled email delivery is forbidden in ${data.APP_ENV}; configure EMAIL_PROVIDER=resend with RESEND_API_KEY and EMAIL_FROM`,
+        });
+      }
+      if (data.ALLOW_CONSOLE_EMAIL) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ALLOW_CONSOLE_EMAIL'],
+          message: `ALLOW_CONSOLE_EMAIL=true is forbidden in ${data.APP_ENV}`,
+        });
+      }
+    } else if (data.NODE_ENV === 'development' && effectiveEmailProvider === 'console' && !data.ALLOW_CONSOLE_EMAIL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ALLOW_CONSOLE_EMAIL'],
+        message: 'Local console mail testing must be explicitly enabled with ALLOW_CONSOLE_EMAIL=true',
+      });
+    }
+
+    if (effectiveEmailProvider === 'resend') {
+      if (!data.RESEND_API_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RESEND_API_KEY'],
+          message: 'RESEND_API_KEY is required when EMAIL_PROVIDER is resend',
+        });
+      } else if (
+        !data.RESEND_API_KEY.startsWith('re_') ||
+        data.RESEND_API_KEY.length < 12 ||
+        isWeakSecret(data.RESEND_API_KEY)
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RESEND_API_KEY'],
+          message: 'RESEND_API_KEY must be a valid non-placeholder Resend API key starting with re_',
+        });
+      }
+
+      if (!effectiveEmailFrom) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_FROM'],
+          message: 'EMAIL_FROM is required when EMAIL_PROVIDER is resend',
+        });
+      } else if (!isValidEmailSender(effectiveEmailFrom)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_FROM'],
+          message: 'EMAIL_FROM must be a valid email address or "Name <email@domain>"',
+        });
+      } else if (isHostedEnv && isPlaceholderEmailDomain(effectiveEmailFrom)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_FROM'],
+          message: 'EMAIL_FROM must use a verified public domain (placeholder .local/.invalid/localhost addresses are forbidden)',
+        });
+      }
+    }
+
+    if (effectiveEmailProvider === 'smtp') {
+      if (!effectiveEmailFrom || !isValidEmailSender(effectiveEmailFrom)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['EMAIL_FROM'],
+          message: 'EMAIL_FROM (or MAIL_FROM) must be a valid sender email when EMAIL_PROVIDER is smtp',
+        });
+      }
+      const requiredSmtp = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'];
       for (const field of requiredSmtp) {
         if (!data[field]) {
           ctx.addIssue({
             code: 'custom',
             path: [field],
-            message: `${field} is required when MAIL_MODE is smtp`,
+            message: `${field} is required when EMAIL_PROVIDER is smtp`,
           });
         }
+      }
+    }
+
+    const effectiveStudentAuthProvider =
+      data.STUDENT_AUTH_PROVIDER || (data.NODE_ENV === 'test' ? 'legacy' : 'firebase');
+
+    if (isHostedEnv) {
+      if (effectiveStudentAuthProvider !== 'firebase') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['STUDENT_AUTH_PROVIDER'],
+          message: `STUDENT_AUTH_PROVIDER=firebase is required in ${data.APP_ENV}`,
+        });
+      }
+      if (data.FIREBASE_AUTH_EMULATOR_HOST) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['FIREBASE_AUTH_EMULATOR_HOST'],
+          message: `FIREBASE_AUTH_EMULATOR_HOST is forbidden in ${data.APP_ENV}`,
+        });
+      }
+      const requiredFirebase = ['FIREBASE_PROJECT_ID', 'FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY'];
+      for (const field of requiredFirebase) {
+        if (!data[field]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [field],
+            message: `${field} is required in ${data.APP_ENV}`,
+          });
+        }
+      }
+    }
+
+    if (data.FIREBASE_PRIVATE_KEY) {
+      const normalizedKey = data.FIREBASE_PRIVATE_KEY.replace(/^"|"$/g, '').replace(/\\n/g, '\n');
+      if (!normalizedKey.includes('BEGIN PRIVATE KEY') && !normalizedKey.includes('BEGIN RSA PRIVATE KEY')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['FIREBASE_PRIVATE_KEY'],
+          message: 'FIREBASE_PRIVATE_KEY must be a valid PEM private key',
+        });
       }
     }
 
@@ -195,6 +376,22 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
           path: ['CLIENT_URL'],
           message: `Wildcard CLIENT_URL origins are forbidden with credentialed CORS in ${data.APP_ENV}`,
         });
+      } else {
+        for (const origin of origins) {
+          try {
+            const parsedOrigin = new URL(origin);
+            if (parsedOrigin.protocol !== 'https:' && parsedOrigin.protocol !== 'http:') {
+              throw new Error('bad protocol');
+            }
+          } catch {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['CLIENT_URL'],
+              message: `CLIENT_URL entries must be valid http/https URLs in ${data.APP_ENV}`,
+            });
+            break;
+          }
+        }
       }
       if (!data.JWT_ACCESS_SECRET) {
         ctx.addIssue({
@@ -261,11 +458,11 @@ function buildEnvSchema(defaultMockPayments, defaultPaymentProvider, defaultRazo
           message: 'PAYMENT_PROVIDER=mock is forbidden in production',
         });
       }
-      if (data.MAIL_MODE === 'console') {
+      if (effectiveEmailProvider === 'console' || effectiveEmailProvider === 'disabled') {
         ctx.addIssue({
           code: 'custom',
-          path: ['MAIL_MODE'],
-          message: 'MAIL_MODE=console is rejected in production; configure smtp',
+          path: ['EMAIL_PROVIDER'],
+          message: 'Console or disabled email mode is rejected in production; configure resend',
         });
       }
       if (data.IMAGE_STORAGE_PROVIDER === 'local') {
@@ -381,8 +578,17 @@ export function validateEnvConfig(rawEnv = process.env) {
     throw new Error(`Invalid server environment configuration: ${formattedIssues}`);
   }
 
+  const effectiveEmailProvider = resolveEffectiveEmailProvider(result.data);
+  const effectiveEmailFrom = (result.data.EMAIL_FROM || result.data.MAIL_FROM || '').trim();
+
   return Object.freeze({
     ...result.data,
+    STUDENT_AUTH_PROVIDER:
+      result.data.STUDENT_AUTH_PROVIDER || (result.data.NODE_ENV === 'test' ? 'legacy' : 'firebase'),
+    EMAIL_PROVIDER: effectiveEmailProvider,
+    EMAIL_FROM: effectiveEmailFrom,
+    MAIL_MODE: effectiveEmailProvider === 'smtp' || effectiveEmailProvider === 'console' ? effectiveEmailProvider : result.data.MAIL_MODE || effectiveEmailProvider,
+    MAIL_FROM: effectiveEmailFrom,
     LOG_LEVEL:
       result.data.LOG_LEVEL ||
       (result.data.NODE_ENV === 'production'

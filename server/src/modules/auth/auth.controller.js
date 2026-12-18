@@ -7,12 +7,42 @@ import { sendSuccess } from '../../utils/ApiResponse.js';
 import * as authService from './auth.service.js';
 
 export async function register(req, res) {
-  const result = await authService.registerStudent(req.validatedBody);
+  const result = await authService.registerStudent({
+    ...req.validatedBody,
+    requestId: req.requestId || null,
+  });
 
   return sendSuccess(res, {
     statusCode: 201,
     message:
       'Registration successful. Please check your email for the 6-digit verification code.',
+    data: result,
+  });
+}
+
+export async function firebaseRegister(req, res) {
+  const result = await authService.registerOrLinkFirebaseStudent({
+    firebaseIdentity: req.firebaseIdentity,
+    ...req.validatedBody,
+    requestId: req.requestId || null,
+  });
+
+  if (result.linkPendingVerification) {
+    return sendSuccess(res, {
+      statusCode: 202,
+      message:
+        'Verification link sent. Open the link in your college email inbox, then refresh your status to link your existing CampusX student profile.',
+      data: result,
+    });
+  }
+
+  return sendSuccess(res, {
+    statusCode: result.alreadyRegistered || result.linked ? 200 : 201,
+    message: result.linked
+      ? 'Existing CampusX student profile linked to Firebase Authentication.'
+      : result.requiresEmailVerification
+        ? 'Account created. Please open the verification link sent to your college email.'
+        : 'Registration completed and college email verified.',
     data: result,
   });
 }
@@ -32,7 +62,10 @@ export async function verifyEmail(req, res) {
 }
 
 export async function resendVerification(req, res) {
-  await authService.resendVerificationOtp(req.validatedBody);
+  await authService.resendVerificationOtp({
+    ...req.validatedBody,
+    requestId: req.requestId || null,
+  });
 
   return sendSuccess(res, {
     statusCode: 200,
@@ -112,12 +145,18 @@ export async function me(req, res) {
   return sendSuccess(res, {
     statusCode: 200,
     message: 'Authenticated user retrieved.',
-    data: { user },
+    data: {
+      user,
+      authType: req.authType || null,
+    },
   });
 }
 
 export async function forgotPassword(req, res) {
-  await authService.requestPasswordReset(req.validatedBody);
+  await authService.requestPasswordReset({
+    ...req.validatedBody,
+    requestId: req.requestId || null,
+  });
 
   return sendSuccess(res, {
     statusCode: 200,

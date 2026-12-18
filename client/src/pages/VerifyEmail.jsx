@@ -1,52 +1,47 @@
-import { useEffect, useRef, useState } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, Mail, RefreshCw } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, ExternalLink, Mail, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthSplitShell } from '../components/auth/AuthSplitShell.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
-import { FormField } from '../components/ui/FormField.jsx';
-import { Input } from '../components/ui/Input.jsx';
-import { authApi } from '../features/auth/authApi.js';
-import { verifyEmailSchema } from '../features/auth/authSchemas.js';
+import { isFirebaseClientConfigured } from '../config/firebase.js';
 import { useAuth } from '../hooks/useAuth.js';
 
 export function VerifyEmail() {
-  const { user, isAuthenticated, verifyEmail } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    pendingLinkRegistration,
+    resendVerificationEmail,
+    refreshFirebaseVerification,
+  } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const prefilledEmail = location.state?.email || user?.email || '';
-  const [digits, setDigits] = useState(['', '', '', '', '', '']);
+  const targetEmail = location.state?.email || user?.email || '';
+  const isLinkPending = Boolean(location.state?.linkPendingVerification || pendingLinkRegistration);
+  const linkErrorFlag = searchParams.get('error') === 'expired' || searchParams.get('mode') === 'expired';
+
   const [cooldownSeconds, setCooldownSeconds] = useState(60);
   const [resending, setResending] = useState(false);
-  const [serverError, setServerError] = useState('');
-  const [verifiedSuccess, setVerifiedSuccess] = useState(false);
-  const digitRefs = useRef([]);
-
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    watch,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(verifyEmailSchema),
-    defaultValues: {
-      email: prefilledEmail,
-      otp: '',
-    },
-  });
-
-  const currentEmail = watch('email');
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [serverError, setServerError] = useState(
+    linkErrorFlag
+      ? 'This email verification link has expired or is no longer valid. Request a fresh verification link below.'
+      : ''
+  );
+  const [verificationSentBanner, setVerificationSentBanner] = useState(
+    Boolean(targetEmail && !linkErrorFlag)
+  );
+  const [verifiedConfirmed, setVerifiedConfirmed] = useState(Boolean(user?.isEmailVerified));
 
   useEffect(() => {
-    if (prefilledEmail) {
-      setValue('email', prefilledEmail);
+    if (user?.isEmailVerified) {
+      setVerifiedConfirmed(true);
     }
-  }, [prefilledEmail, setValue]);
+  }, [user?.isEmailVerified]);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return undefined;
@@ -56,187 +51,173 @@ export function VerifyEmail() {
     return () => clearInterval(timer);
   }, [cooldownSeconds]);
 
-  function syncOtpDigits(nextDigits) {
-    setDigits(nextDigits);
-    setValue('otp', nextDigits.join(''), { shouldValidate: true });
-  }
-
-  function handleDigitChange(index, rawValue) {
-    const cleaned = rawValue.replace(/\D/g, '');
-    if (!cleaned) {
-      const next = [...digits];
-      next[index] = '';
-      syncOtpDigits(next);
-      return;
-    }
-
-    if (cleaned.length > 1) {
-      const pasted = cleaned.slice(0, 6).split('');
-      const next = Array.from({ length: 6 }, (_, i) => pasted[i] || '');
-      syncOtpDigits(next);
-      const focusIdx = Math.min(pasted.length, 5);
-      digitRefs.current[focusIdx]?.focus();
-      return;
-    }
-
-    const next = [...digits];
-    next[index] = cleaned;
-    syncOtpDigits(next);
-    if (index < 5) {
-      digitRefs.current[index + 1]?.focus();
-    }
-  }
-
-  function handleDigitKeyDown(index, event) {
-    if (event.key === 'Backspace' && !digits[index] && index > 0) {
-      digitRefs.current[index - 1]?.focus();
-    }
-  }
-
-  async function onSubmit(values) {
-    setServerError('');
-    try {
-      await verifyEmail(values);
-      setVerifiedSuccess(true);
-      toast.success('Email verified! Complete your student ID verification next.');
-      setTimeout(() => {
-        if (isAuthenticated) {
-          navigate('/verification-pending', { replace: true });
-        } else {
-          navigate('/login', { replace: true, state: { email: values.email } });
-        }
-      }, 900);
-    } catch (error) {
-      setServerError(error.message || 'Verification failed. Check your OTP and try again.');
-    }
-  }
-
-  async function handleResend() {
-    if (!currentEmail) {
-      setServerError('Enter your registered email address first.');
-      return;
-    }
+  async function handleResendLink() {
     setServerError('');
     setResending(true);
     try {
-      await authApi.resendVerification({ email: currentEmail });
+      await resendVerificationEmail?.();
       setCooldownSeconds(60);
-      toast.success('Verification code sent. Check your inbox (or dev server console).');
+      setVerificationSentBanner(true);
+      toast.success('Verification link sent. Please check your college email inbox.');
     } catch (error) {
-      const retryAfter = error.errors?.retryAfterSeconds;
-      if (retryAfter) {
-        setCooldownSeconds(retryAfter);
+      const code = error?.code || '';
+      if (code === 'auth/too-many-requests') {
+        setCooldownSeconds(60);
+        setServerError('Too many verification emails requested. Please wait a minute before retrying.');
+      } else {
+        setServerError(
+          error?.message ||
+            'Unable to resend verification email. Sign in again with your college email to send a fresh link.'
+        );
       }
-      setServerError(error.message || 'Unable to resend verification code.');
     } finally {
       setResending(false);
     }
   }
 
+  async function handleRefreshStatus() {
+    setServerError('');
+    setCheckingStatus(true);
+    try {
+      if (!isFirebaseClientConfigured()) {
+        setServerError('Firebase authentication is not configured in this browser environment.');
+        return;
+      }
+
+      const result = await refreshFirebaseVerification?.();
+      if (result?.verified) {
+        setVerifiedConfirmed(true);
+        toast.success('College email verified! Continue to Student ID verification.');
+      } else {
+        setVerifiedConfirmed(false);
+        setServerError(
+          'Your email is still unverified. Click the verification link sent to your college inbox, then check status again.'
+        );
+      }
+    } catch (error) {
+      setServerError(
+        error?.message || 'Unable to check verification status right now. Please sign in and retry.'
+      );
+    } finally {
+      setCheckingStatus(false);
+    }
+  }
+
+  function handleContinue() {
+    if (!verifiedConfirmed) return;
+    if (isAuthenticated || user?.isEmailVerified) {
+      navigate('/verification-pending', { replace: true });
+    } else {
+      navigate('/login', { replace: true, state: { email: targetEmail } });
+    }
+  }
+
   const onboardingSteps = [
     { title: 'Account Details', description: 'College email, full name & password', completed: true },
-    { title: 'Email OTP Verification', description: '6-digit code sent to your college inbox', active: true },
+    {
+      title: 'Email Verification Link',
+      description: 'Open the verification link in your college inbox',
+      active: true,
+    },
     { title: 'Student ID Approval', description: 'Department, year & campus review' },
   ];
 
   return (
     <AuthSplitShell
       asideTitle="Student Onboarding"
-      asideSubtitle="Confirm your institutional email inbox using your 6-digit single-use verification OTP."
+      asideSubtitle="Confirm your institutional email inbox using the verification link sent by Firebase Authentication."
       steps={onboardingSteps}
     >
       <div className="cx-glass mx-auto max-w-md rounded-2xl p-6 shadow-elevated sm:p-8">
-          <Badge variant="indigo">Step 2: Email Verification</Badge>
+        <Badge variant="indigo">Step 2: Email Verification</Badge>
         <h1 className="mt-3 font-headline text-2xl font-bold text-on-surface">
           Verify Your College Email
         </h1>
         <p className="mt-1.5 text-sm text-secondary-text">
-          Enter the 6-digit code sent to your college email. Codes expire after 5 minutes.
+          Check your college email inbox and open the Firebase verification link to continue.
         </p>
 
-        {verifiedSuccess && (
-          <div className="mt-4 flex items-center gap-2 rounded-lg border border-success/25 bg-success-container px-4 py-3 text-sm font-medium text-on-success-container">
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Email verified successfully! Redirecting...</span>
+        {verificationSentBanner && !verifiedConfirmed && (
+          <div className="mt-4 flex items-start gap-3 rounded-lg border border-outline bg-background px-4 py-3 text-xs text-on-surface">
+            <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-semibold">Verification email sent</p>
+              <p className="text-secondary-text">
+                {targetEmail
+                  ? `We sent a secure verification link to ${targetEmail}.`
+                  : 'Open the verification link sent to your college email address.'}
+              </p>
+              {isLinkPending && (
+                <p className="text-secondary-text">
+                  Once verified, refreshing status below will safely link your existing CampusX
+                  student profile.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {verifiedConfirmed && (
+          <div className="mt-4 flex items-start gap-3 rounded-lg border border-success/25 bg-success-container px-4 py-3 text-sm font-medium text-on-success-container">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">College email verified!</p>
+              <p className="mt-0.5 text-xs">
+                Server-side verification confirmed. Continue to submit your Student ID details.
+              </p>
+            </div>
           </div>
         )}
 
         {serverError && (
           <div
             role="alert"
-            className="mt-4 rounded-lg border border-error/25 bg-error-container px-4 py-3 text-sm text-on-error-container"
+            className="mt-4 flex items-start gap-2.5 rounded-lg border border-error/25 bg-error-container px-4 py-3 text-sm text-on-error-container"
           >
-            {serverError}
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{serverError}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-5" noValidate>
-          <FormField
-            label="College Email"
-            htmlFor="verify-email-input"
-            required
-            error={errors.email?.message}
-          >
-            <Input
-              id="verify-email-input"
-              type="email"
-              icon={Mail}
-              placeholder="student@college-domain.ac.in"
-              error={Boolean(errors.email)}
-              {...register('email')}
-            />
-          </FormField>
+        <div className="mt-6 space-y-3">
+          {!verifiedConfirmed ? (
+            <>
+              <Button
+                type="button"
+                className="w-full"
+                onClick={handleRefreshStatus}
+                isLoading={checkingStatus}
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Refresh Verification Status
+              </Button>
 
-          <FormField
-            label="6-Digit Verification OTP"
-            required
-            error={errors.otp?.message}
-          >
-            <input type="hidden" {...register('otp')} />
-            <div className="grid grid-cols-6 gap-2">
-              {digits.map((digit, index) => (
-                <input
-                  key={index}
-                  ref={(el) => {
-                    digitRefs.current[index] = el;
-                  }}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={digit}
-                  onChange={(e) => handleDigitChange(index, e.target.value)}
-                  onKeyDown={(e) => handleDigitKeyDown(index, e)}
-                  aria-label={`OTP digit ${index + 1}`}
-                  className="h-12 w-full rounded-lg border border-outline bg-background text-center font-mono text-lg font-bold text-on-surface focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20"
-                />
-              ))}
-            </div>
-          </FormField>
-
-          <Button type="submit" className="w-full" isLoading={isSubmitting}>
-            Verify Email Code
-          </Button>
-        </form>
-
-        <div className="mt-5 flex items-center justify-between border-t border-neutral-100 pt-4 text-xs">
-          <span className="text-neutral-500">Didn&apos;t receive the code?</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleResend}
-            disabled={cooldownSeconds > 0 || resending}
-            isLoading={resending}
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            {cooldownSeconds > 0 ? `Resend in ${cooldownSeconds}s` : 'Resend OTP'}
-          </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={handleResendLink}
+                disabled={cooldownSeconds > 0 || resending}
+                isLoading={resending}
+              >
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                {cooldownSeconds > 0
+                  ? `Resend Verification Link (${cooldownSeconds}s)`
+                  : 'Resend Verification Link'}
+              </Button>
+            </>
+          ) : (
+            <Button type="button" className="w-full" onClick={handleContinue}>
+              Continue to Student Verification
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
         </div>
 
-        <p className="mt-4 text-center text-xs text-secondary-text">
-          Already verified?{' '}
+        <p className="mt-5 border-t border-outline pt-4 text-center text-xs text-secondary-text">
+          Opened the link on another device or expired session?{' '}
           <Link to="/login" className="font-semibold text-primary hover:underline">
-            Sign in to submit Student ID
+            Sign in to continue
           </Link>
         </p>
       </div>

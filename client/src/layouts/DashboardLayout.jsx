@@ -77,6 +77,7 @@ const SIDEBAR_SECTIONS = [
       { to: '/dashboard/transactions', label: 'Transactions', icon: Receipt },
       { to: '/dashboard/deposits', label: 'Deposits', icon: Shield },
       { to: '/dashboard/disputes', label: 'Disputes', icon: ShieldAlert },
+      { to: '/dashboard/privacy', label: 'Privacy Center (DPDP)', icon: Shield },
       { to: '/', label: 'Public Home', icon: Home, end: true },
     ],
   },

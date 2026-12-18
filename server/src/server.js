@@ -7,6 +7,10 @@ import {
   startServiceOrderExpiryJob,
   stopServiceOrderExpiryJob,
 } from './jobs/expireServiceOrders.job.js';
+import {
+  startRetentionCleanupJob,
+  stopRetentionCleanupJob,
+} from './jobs/retentionCleanup.job.js';
 import { seedConfiguredCollege } from './modules/colleges/college.service.js';
 import { initSocketServer } from './realtime/socket.js';
 import {
@@ -34,6 +38,7 @@ async function bootstrap() {
     }
     startBookingExpiryJob();
     startServiceOrderExpiryJob();
+    startRetentionCleanupJob();
   }
 
   startRequestMetricsReporter();
@@ -51,6 +56,7 @@ async function shutdown(signal, exitCode = 0) {
   console.info(`[SERVER] Received ${signal}. Closing server gracefully...`);
   stopBookingExpiryJob();
   stopServiceOrderExpiryJob();
+  stopRetentionCleanupJob();
   stopRequestMetricsReporter();
 
   const forcedExitTimer = setTimeout(() => {
