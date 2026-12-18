@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { AuthSplitShell } from '../components/auth/AuthSplitShell.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
-import { isFirebaseClientConfigured } from '../config/firebase.js';
+import { formatFirebaseAuthError, isFirebaseClientConfigured } from '../config/firebase.js';
 import { useAuth } from '../hooks/useAuth.js';
 
 export function VerifyEmail() {
@@ -23,8 +23,11 @@ export function VerifyEmail() {
   const targetEmail = location.state?.email || user?.email || '';
   const isLinkPending = Boolean(location.state?.linkPendingVerification || pendingLinkRegistration);
   const linkErrorFlag = searchParams.get('error') === 'expired' || searchParams.get('mode') === 'expired';
+  const initialVerificationSent = Boolean(
+    location.state?.verificationEmailSent === true && targetEmail && !linkErrorFlag
+  );
 
-  const [cooldownSeconds, setCooldownSeconds] = useState(60);
+  const [cooldownSeconds, setCooldownSeconds] = useState(initialVerificationSent ? 60 : 0);
   const [resending, setResending] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [serverError, setServerError] = useState(
@@ -32,9 +35,7 @@ export function VerifyEmail() {
       ? 'This email verification link has expired or is no longer valid. Request a fresh verification link below.'
       : ''
   );
-  const [verificationSentBanner, setVerificationSentBanner] = useState(
-    Boolean(targetEmail && !linkErrorFlag)
-  );
+  const [verificationSentBanner, setVerificationSentBanner] = useState(initialVerificationSent);
   const [verifiedConfirmed, setVerifiedConfirmed] = useState(Boolean(user?.isEmailVerified));
 
   useEffect(() => {
@@ -55,21 +56,24 @@ export function VerifyEmail() {
     setServerError('');
     setResending(true);
     try {
-      await resendVerificationEmail?.();
+      const result = await resendVerificationEmail?.();
+      if (!result?.sent) {
+        throw formatFirebaseAuthError({ code: 'auth/firebase-not-configured' });
+      }
       setCooldownSeconds(60);
       setVerificationSentBanner(true);
       toast.success('Verification link sent. Please check your college email inbox.');
     } catch (error) {
-      const code = error?.code || '';
-      if (code === 'auth/too-many-requests') {
+      setVerificationSentBanner(false);
+      if (error?.code === 'auth/too-many-requests') {
         setCooldownSeconds(60);
-        setServerError('Too many verification emails requested. Please wait a minute before retrying.');
-      } else {
-        setServerError(
-          error?.message ||
-            'Unable to resend verification email. Sign in again with your college email to send a fresh link.'
-        );
       }
+      setServerError(
+        formatFirebaseAuthError(
+          error,
+          'Unable to resend verification email. Sign in again with your college email to send a fresh link.'
+        ).message
+      );
     } finally {
       setResending(false);
     }

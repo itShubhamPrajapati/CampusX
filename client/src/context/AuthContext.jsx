@@ -7,6 +7,7 @@ import {
   firebaseSendVerificationEmail,
   firebaseSignIn,
   firebaseSignOut,
+  formatFirebaseAuthError,
   isFirebaseClientConfigured,
   subscribeFirebaseAuthState,
   subscribeFirebaseIdToken,
@@ -36,6 +37,7 @@ export function AuthProvider({ children, onSessionReset }) {
   const [isInitializing, setIsInitializing] = useState(true);
   const accessTokenRef = useRef(null);
   const authModeRef = useRef(null);
+  const registerInFlightRef = useRef(false);
   const onSessionResetRef = useRef(onSessionReset);
   onSessionResetRef.current = onSessionReset;
 
@@ -128,7 +130,7 @@ export function AuthProvider({ children, onSessionReset }) {
 
     let initializedOnce = false;
     const unsubAuth = subscribeFirebaseAuthState(async (fbUser) => {
-      if (cancelled) return;
+      if (cancelled || registerInFlightRef.current) return;
 
       if (!fbUser) {
         if (authModeRef.current === 'firebase_student') {
@@ -300,49 +302,52 @@ export function AuthProvider({ children, onSessionReset }) {
         return authApi.register(payload);
       }
 
+      registerInFlightRef.current = true;
       let cred;
       try {
-        cred = await firebaseCreateAccount({
-          email: payload.email.trim().toLowerCase(),
-          password: payload.password,
-        });
-      } catch (fbErr) {
-        if (fbErr?.code === 'auth/email-already-in-use') {
-          throw new Error(
-            'Unable to complete registration with this email address. Please sign in or reset your password.'
+        try {
+          cred = await firebaseCreateAccount({
+            email: payload.email.trim().toLowerCase(),
+            password: payload.password,
+          });
+        } catch (fbErr) {
+          throw formatFirebaseAuthError(fbErr, 'Unable to create student account.');
+        }
+
+        try {
+          await firebaseSendVerificationEmail(cred.user);
+          const idToken = await firebaseGetFreshIdToken(cred.user, true);
+          const response = await authApi.firebaseRegister(
+            {
+              fullName: payload.fullName,
+              coreNoticeAccepted: payload.coreNoticeAccepted,
+              noticeVersion: payload.noticeVersion,
+              declaredAdult: payload.declaredAdult,
+              optionalConsents: payload.optionalConsents,
+            },
+            idToken
           );
-        }
-        if (fbErr?.code === 'auth/weak-password') {
-          throw new Error('Password does not meet security requirements.');
-        }
-        throw fbErr;
-      }
 
-      try {
-        await firebaseSendVerificationEmail(cred.user);
-        const idToken = await firebaseGetFreshIdToken(cred.user, true);
-        const response = await authApi.firebaseRegister(
-          {
-            fullName: payload.fullName,
-            coreNoticeAccepted: payload.coreNoticeAccepted,
-            noticeVersion: payload.noticeVersion,
-            declaredAdult: payload.declaredAdult,
-            optionalConsents: payload.optionalConsents,
-          },
-          idToken
-        );
+          if (response?.data?.linkPendingVerification) {
+            setPendingLinkRegistration(true);
+          } else if (response?.data?.user) {
+            setPendingLinkRegistration(false);
+            applySession(idToken, response.data.user, 'firebase_student');
+          }
 
-        if (response?.data?.linkPendingVerification) {
-          setPendingLinkRegistration(true);
-        } else if (response?.data?.user) {
-          setPendingLinkRegistration(false);
-          applySession(idToken, response.data.user, 'firebase_student');
+          return {
+            ...response,
+            data: {
+              ...(response?.data || {}),
+              verificationEmailSent: true,
+            },
+          };
+        } catch (err) {
+          await firebaseDeleteCurrentUser(cred.user).catch(() => {});
+          throw formatFirebaseAuthError(err, 'Unable to complete student registration.');
         }
-
-        return response;
-      } catch (err) {
-        await firebaseDeleteCurrentUser(cred.user).catch(() => {});
-        throw err;
+      } finally {
+        registerInFlightRef.current = false;
       }
     },
     [applySession]
@@ -350,7 +355,7 @@ export function AuthProvider({ children, onSessionReset }) {
 
   const resendVerificationEmail = useCallback(async () => {
     if (!isFirebaseClientConfigured()) {
-      return null;
+      throw formatFirebaseAuthError({ code: 'auth/firebase-not-configured' });
     }
     await firebaseSendVerificationEmail();
     return { sent: true };

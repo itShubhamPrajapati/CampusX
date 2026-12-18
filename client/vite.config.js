@@ -34,6 +34,7 @@ export default defineConfig({
       VITE_FIREBASE_MESSAGING_SENDER_ID: '',
       VITE_FIREBASE_MEASUREMENT_ID: '',
       VITE_FIREBASE_USE_EMULATOR: 'false',
+      VITE_APP_URL: '',
     },
   },
 });

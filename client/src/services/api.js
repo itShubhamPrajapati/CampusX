@@ -87,6 +87,7 @@ api.interceptors.response.use(
       status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
+      error.response?.data?.code !== 'FIREBASE_ACCOUNT_NOT_LINKED' &&
       shouldAttemptRefresh(originalRequest)
     ) {
       originalRequest._retry = true;
