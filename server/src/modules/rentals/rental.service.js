@@ -7,8 +7,9 @@ import { getEffectivePlatformSettings } from '../admin/platformSettings.service.
 import { buildBlockingHoldFilter } from '../bookings/availability.service.js';
 import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
 import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
+import { assertNoProhibitedContent } from '../marketplace/marketplace.service.js';
 
-const SAFE_OWNER_SELECT = 'fullName profileImage department academicYear';
+const SAFE_OWNER_SELECT = 'fullName profileImage department academicYear verificationStatus';
 
 function escapeRegex(input) {
   return String(input).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -34,7 +35,7 @@ async function ensureActiveCollegeIfAssigned(collegeId) {
 async function findOwnedListingOrFail(user, listingId) {
   const item = await RentalItem.findById(listingId)
     .populate('ownerId', SAFE_OWNER_SELECT)
-    .populate('collegeId', 'name');
+    .populate('collegeId', 'name storeName');
 
   if (!item) {
     throw new ApiError(404, 'Rental listing not found.', 'RENTAL_NOT_FOUND');
@@ -81,6 +82,7 @@ export async function createDraftRental(user, payload) {
 
   const collegeId = getUserCollegeId(user);
   await ensureActiveCollegeIfAssigned(collegeId);
+  assertNoProhibitedContent(payload);
 
   const item = await RentalItem.create({
     title: payload.title,
@@ -88,6 +90,10 @@ export async function createDraftRental(user, payload) {
     category: payload.category,
     brand: payload.brand ?? '',
     condition: payload.condition,
+    sellerType: 'STUDENT',
+    listingType: 'RENT',
+    moderationStatus: 'APPROVED',
+    createdBy: user.id,
     pricing: {
       perDayPaise: payload.pricing.perDayPaise,
       perWeekPaise: payload.pricing.perWeekPaise ?? null,
@@ -121,7 +127,13 @@ export async function listCollegeRentals(user, query) {
   const filter = {
     collegeId,
     status: 'ACTIVE',
+    moderationStatus: 'APPROVED',
+    listingType: { $in: ['RENT', 'SALE_AND_RENT'] },
   };
+
+  if (query.sellerType) {
+    filter.sellerType = query.sellerType;
+  }
 
   if (query.category) {
     filter.category = query.category;
@@ -159,7 +171,7 @@ export async function listCollegeRentals(user, query) {
   const [items, total] = await Promise.all([
     RentalItem.find(filter)
       .populate('ownerId', SAFE_OWNER_SELECT)
-      .populate('collegeId', 'name')
+      .populate('collegeId', 'name storeName')
       .sort(sortOrder)
       .skip(skip)
       .limit(query.limit),
@@ -199,7 +211,7 @@ export async function listMyRentals(user, query) {
 export async function getRentalDetails(user, listingId) {
   const item = await RentalItem.findById(listingId)
     .populate('ownerId', SAFE_OWNER_SELECT)
-    .populate('collegeId', 'name');
+    .populate('collegeId', 'name storeName');
 
   if (!item) {
     throw new ApiError(404, 'Rental listing not found.', 'RENTAL_NOT_FOUND');
@@ -234,9 +246,11 @@ export async function getRentalDetails(user, listingId) {
     _id: { $ne: item._id },
     collegeId: getUserCollegeId(user),
     status: 'ACTIVE',
+    moderationStatus: 'APPROVED',
+    listingType: { $in: ['RENT', 'SALE_AND_RENT'] },
   })
     .populate('ownerId', SAFE_OWNER_SELECT)
-    .populate('collegeId', 'name')
+    .populate('collegeId', 'name storeName')
     .sort({ createdAt: -1 })
     .limit(8);
 

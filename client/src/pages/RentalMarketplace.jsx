@@ -25,6 +25,7 @@ export function RentalMarketplace() {
   const [debouncedSearch, setDebouncedSearch] = useState(searchParams.get('q') || '');
   const [category, setCategory] = useState(searchParams.get('category') || '');
   const [condition, setCondition] = useState(searchParams.get('condition') || '');
+  const [sellerType, setSellerType] = useState(searchParams.get('sellerType') || '');
   const [minPriceRupees, setMinPriceRupees] = useState('');
   const [maxPriceRupees, setMaxPriceRupees] = useState('');
   const [sort, setSort] = useState('newest');
@@ -105,6 +106,7 @@ export function RentalMarketplace() {
     search: debouncedSearch || undefined,
     category: category || undefined,
     condition: condition || undefined,
+    sellerType: sellerType || undefined,
     minPrice: Number.isInteger(minPricePaise) ? minPricePaise : undefined,
     maxPrice: Number.isInteger(maxPricePaise) ? maxPricePaise : undefined,
     sort,
@@ -119,6 +121,7 @@ export function RentalMarketplace() {
     setDebouncedSearch('');
     setCategory('');
     setCondition('');
+    setSellerType('');
     setMinPriceRupees('');
     setMaxPriceRupees('');
     setDraftCategory('');
@@ -160,6 +163,7 @@ export function RentalMarketplace() {
     setDraftMaxPriceRupees('');
     setCategory('');
     setCondition('');
+    setSellerType('');
     setMinPriceRupees('');
     setMaxPriceRupees('');
     setPage(1);
@@ -169,11 +173,18 @@ export function RentalMarketplace() {
   const activeFilterCount = [
     Boolean(category),
     Boolean(condition),
+    Boolean(sellerType),
     minPriceRupees !== '' || maxPriceRupees !== '',
   ].filter(Boolean).length;
 
   const hasActiveFilters = Boolean(
-    debouncedSearch || category || condition || minPriceRupees || maxPriceRupees || sort !== 'newest'
+    debouncedSearch ||
+      category ||
+      condition ||
+      sellerType ||
+      minPriceRupees ||
+      maxPriceRupees ||
+      sort !== 'newest'
   );
   const hasDraftFilters = Boolean(
     draftCategory || draftCondition || draftMinPriceRupees || draftMaxPriceRupees
@@ -303,6 +314,19 @@ export function RentalMarketplace() {
               setPage(1);
             }}
           />
+          <select
+            aria-label="Filter rentals by owner type"
+            value={sellerType}
+            onChange={(e) => {
+              setSellerType(e.target.value);
+              setPage(1);
+            }}
+            className="min-h-[40px] rounded-xl border border-outline bg-surface px-3 text-xs font-semibold text-on-surface"
+          >
+            <option value="">All Owners</option>
+            <option value="STUDENT">Peer Students</option>
+            <option value="COLLEGE">Official College Store</option>
+          </select>
         </div>
       </div>
 

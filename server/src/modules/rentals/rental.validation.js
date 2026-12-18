@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import {
+  MARKETPLACE_CATEGORIES,
   RENTAL_CATEGORIES,
   RENTAL_CONDITIONS,
   RENTAL_STATUSES,
+  SELLER_TYPES,
 } from '../../models/RentalItem.js';
 
 const baseListingFields = {
@@ -119,7 +121,8 @@ export const updateRentalStatusSchema = z.object({
 export const listRentalsQuerySchema = z
   .object({
     search: z.string().trim().max(80, 'Search query must not exceed 80 characters').optional(),
-    category: z.enum(RENTAL_CATEGORIES).optional(),
+    category: z.enum(MARKETPLACE_CATEGORIES).optional(),
+    sellerType: z.enum(SELLER_TYPES).optional(),
     condition: z.enum(RENTAL_CONDITIONS).optional(),
     minPrice: z.coerce.number().int().min(0).optional(),
     maxPrice: z.coerce.number().int().min(0).optional(),

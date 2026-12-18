@@ -3,6 +3,8 @@ import { env } from '../../config/env.js';
 import { Booking, sanitizeBooking } from '../../models/Booking.js';
 import { DepositHold, sanitizeDepositHold } from '../../models/DepositHold.js';
 import { Payment, PAID_PAYMENT_STATUSES, sanitizePayment } from '../../models/Payment.js';
+import { PurchaseOrder, sanitizePurchaseOrder } from '../../models/PurchaseOrder.js';
+import { RentalItem } from '../../models/RentalItem.js';
 import { ServiceOrder, sanitizeServiceOrder } from '../../models/ServiceOrder.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { runInTransaction } from '../../utils/transaction.js';
@@ -10,8 +12,10 @@ import { emitNotificationEvent } from '../notifications/notification.service.js'
 import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
 import {
   confirmBookingPaymentInTx,
+  confirmPurchasePaymentInTx,
   confirmServiceOrderPaymentInTx,
   failBookingPaymentInTx,
+  failPurchasePaymentInTx,
   failServiceOrderPaymentInTx,
 } from './paymentStateTransitions.js';
 import {
@@ -20,12 +24,15 @@ import {
 } from './providers/payment.provider.js';
 import {
   initiateRazorpayBookingCheckout,
+  initiateRazorpayPurchaseOrderCheckout,
   initiateRazorpayServiceOrderCheckout,
 } from './razorpay.service.js';
 
 const SAFE_BOOKING_POPULATE = 'status startDate endDate priceSnapshot itemId';
 const SAFE_SERVICE_ORDER_POPULATE =
   'orderNumber status serviceTitleSnapshot serviceCategorySnapshot priceSnapshot deliveryDaysSnapshot expectedDeliveryAt serviceId';
+const SAFE_PURCHASE_ORDER_POPULATE =
+  'orderNumber orderStatus paymentStatus sellerType storeNameSnapshot subtotalPaise totalPaise items buyerId sellerId';
 const SAFE_ITEM_POPULATE = 'title category pickupLocation images';
 const SAFE_SERVICE_POPULATE = 'title category thumbnail galleryImages';
 import { assertAdminCollegeScopeMatch } from '../admin/adminScope.js';
@@ -506,6 +513,361 @@ export async function initiateServiceOrderCheckout({
   };
 }
 
+function computePurchaseCheckoutFingerprint({
+  purchaseOrderId,
+  buyerId,
+  purchaseAmountPaise,
+  totalPayablePaise,
+  paymentMethod,
+}) {
+  return crypto
+    .createHash('sha256')
+    .update(
+      [
+        'PURCHASE',
+        String(purchaseOrderId),
+        String(buyerId),
+        String(purchaseAmountPaise),
+        String(totalPayablePaise),
+        String(paymentMethod),
+      ].join('|')
+    )
+    .digest('hex');
+}
+
+export async function initiatePurchaseOrderCheckout({
+  buyerUser,
+  purchaseOrderId,
+  paymentMethod = 'MOCK_UPI',
+  idempotencyKey = null,
+}) {
+  await assertConsentNotWithdrawn(
+    buyerUser.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transaction consent is currently withdrawn. Re-enable it in Privacy Center before initiating payment.'
+  );
+
+  const activeProviderName = resolveActivePaymentProviderName();
+  if (activeProviderName === 'RAZORPAY') {
+    return initiateRazorpayPurchaseOrderCheckout({ buyerUser, purchaseOrderId, idempotencyKey });
+  }
+
+  const effectiveMethod = paymentMethod || 'MOCK_UPI';
+  const cleanIdempotencyKey =
+    typeof idempotencyKey === 'string' && idempotencyKey.trim()
+      ? idempotencyKey.trim().slice(0, 128)
+      : null;
+
+  const now = new Date();
+  const provider = getPaymentProvider('MOCK');
+
+  const txResult = await runInTransaction(async (session) => {
+    const order = await PurchaseOrder.findById(purchaseOrderId).session(session);
+    if (!order) {
+      throw new ApiError(404, 'Purchase order not found.', 'PURCHASE_ORDER_NOT_FOUND');
+    }
+
+    if (order.buyerId.toString() !== buyerUser.id) {
+      throw new ApiError(
+        403,
+        'Only the buyer who placed this purchase order can initiate payment.',
+        'NOT_PURCHASE_BUYER'
+      );
+    }
+
+    const purchaseAmountPaise = order.subtotalPaise ?? order.totalPaise ?? 0;
+    const totalPayablePaise = order.totalPaise ?? 0;
+    if (!Number.isSafeInteger(totalPayablePaise) || totalPayablePaise <= 0) {
+      throw new ApiError(400, 'Purchase payable amount must be positive.', 'INVALID_PAYABLE_AMOUNT');
+    }
+
+    const requestFingerprint = computePurchaseCheckoutFingerprint({
+      purchaseOrderId: order._id,
+      buyerId: buyerUser.id,
+      purchaseAmountPaise,
+      totalPayablePaise,
+      paymentMethod: effectiveMethod,
+    });
+
+    if (cleanIdempotencyKey) {
+      const existingByKey = await Payment.findOne({
+        buyerId: buyerUser.id,
+        idempotencyKey: cleanIdempotencyKey,
+      }).session(session);
+
+      if (existingByKey) {
+        if (existingByKey.requestFingerprint !== requestFingerprint) {
+          throw new ApiError(
+            409,
+            'Idempotency-Key was already used for a different payment request.',
+            'IDEMPOTENCY_KEY_CONFLICT'
+          );
+        }
+        return { payment: existingByKey, purchaseOrder: order, idempotent: true };
+      }
+    }
+
+    const existingPaid = await Payment.findOne({
+      purchaseOrderId: order._id,
+      status: { $in: PAID_PAYMENT_STATUSES },
+    }).session(session);
+    if (existingPaid) {
+      throw new ApiError(
+        409,
+        'Payment has already succeeded for this purchase order.',
+        'PAYMENT_ALREADY_SUCCEEDED'
+      );
+    }
+
+    if (order.orderStatus !== 'PENDING_PAYMENT') {
+      throw new ApiError(
+        409,
+        `Purchase checkout cannot be initiated while order status is ${order.orderStatus}.`,
+        'PURCHASE_ORDER_NOT_PAYABLE'
+      );
+    }
+
+    if (order.reservationExpiresAt && order.reservationExpiresAt <= now) {
+      if (!order.inventoryReleased) {
+        for (const item of order.items || []) {
+          await RentalItem.updateOne(
+            { _id: item.listingId, reservedQuantity: { $gte: item.quantity } },
+            { $inc: { availableQuantity: item.quantity, reservedQuantity: -item.quantity } },
+            { session }
+          );
+        }
+      }
+      await PurchaseOrder.updateOne(
+        { _id: order._id, orderStatus: 'PENDING_PAYMENT' },
+        {
+          $set: {
+            orderStatus: 'CANCELLED',
+            paymentStatus: 'EXPIRED',
+            cancellationStatus: 'CANCELLED',
+            cancellationReason: 'Purchase reservation expired before mock checkout initiation',
+            inventoryReleased: true,
+            expiredAt: now,
+            reservationExpiresAt: null,
+          },
+          $push: {
+            statusHistory: {
+              fromStatus: 'PENDING_PAYMENT',
+              toStatus: 'CANCELLED',
+              actorId: buyerUser.id,
+              reason: 'Stock reservation expired cleanly before checkout',
+              changedAt: now,
+            },
+          },
+        },
+        { session }
+      );
+      return { expired: true };
+    }
+
+    const existingInitiated = await Payment.findOne({
+      purchaseOrderId: order._id,
+      status: 'INITIATED',
+      paymentMethod: effectiveMethod,
+    }).session(session);
+
+    if (existingInitiated) {
+      return { payment: existingInitiated, purchaseOrder: order, idempotent: true };
+    }
+
+    const providerInit = provider.initiateCheckout({
+      booking: order,
+      amountPaise: totalPayablePaise,
+      paymentMethod: effectiveMethod,
+    });
+
+    const [payment] = await Payment.create(
+      [
+        {
+          targetType: 'PURCHASE',
+          purchaseOrderId: order._id,
+          buyerId: order.buyerId,
+          ownerId: order.sellerId,
+          itemId: order.items?.[0]?.listingId || null,
+          sellerType: order.sellerType || 'STUDENT',
+          collegeId: order.collegeId,
+          provider: providerInit.provider,
+          providerEnvironment: 'MOCK',
+          providerPaymentId: providerInit.providerPaymentId,
+          orderReceipt: providerInit.orderReceipt || '',
+          idempotencyKey: cleanIdempotencyKey,
+          requestFingerprint,
+          currency: 'INR',
+          rentalAmountPaise: 0,
+          serviceAmountPaise: 0,
+          purchaseAmountPaise,
+          depositAmountPaise: 0,
+          totalPayablePaise,
+          status: 'INITIATED',
+          paymentMethod: effectiveMethod,
+          isDemoSimulation: true,
+          initiatedAt: now,
+          expiresAt: order.reservationExpiresAt || null,
+        },
+      ],
+      { session }
+    );
+
+    return { payment, purchaseOrder: order, idempotent: false };
+  });
+
+  if (txResult?.expired) {
+    throw new ApiError(
+      409,
+      'Your stock reservation window expired before payment checkout. Please place a new order.',
+      'PURCHASE_RESERVATION_EXPIRED'
+    );
+  }
+
+  return {
+    payment: sanitizePayment(txResult.payment),
+    purchaseOrder: sanitizePurchaseOrder(txResult.purchaseOrder),
+    checkout: {
+      provider: 'MOCK',
+      mode: 'mock',
+      isSimulated: true,
+    },
+    idempotent: Boolean(txResult.idempotent),
+  };
+}
+
+async function handlePurchasePaymentCompletionInTx({
+  session,
+  payment,
+  actorUser,
+  outcome,
+  failureReason,
+  provider,
+  now,
+}) {
+  if (!payment.buyerId || payment.buyerId.toString() !== actorUser.id) {
+    throw new ApiError(
+      403,
+      'Only the buyer who initiated this purchase payment can complete it.',
+      'NOT_PURCHASE_BUYER'
+    );
+  }
+
+  const order = await PurchaseOrder.findById(payment.purchaseOrderId).session(session);
+  if (!order) {
+    throw new ApiError(404, 'Associated purchase order not found.', 'PURCHASE_ORDER_NOT_FOUND');
+  }
+
+  if (payment.status === 'SUCCEEDED') {
+    if (outcome === 'SUCCEEDED') {
+      return {
+        targetType: 'PURCHASE',
+        payment,
+        purchaseOrder: order,
+        idempotent: true,
+      };
+    }
+    throw new ApiError(
+      409,
+      'Payment has already succeeded and cannot be marked as failed.',
+      'PAYMENT_ALREADY_SUCCEEDED'
+    );
+  }
+
+  if (payment.status !== 'INITIATED') {
+    throw new ApiError(
+      409,
+      `Payment cannot be completed from status ${payment.status}.`,
+      'PAYMENT_NOT_INITIATED'
+    );
+  }
+
+  if (order.orderStatus !== 'PENDING_PAYMENT') {
+    throw new ApiError(
+      409,
+      `Purchase order cannot be paid from status ${order.orderStatus}.`,
+      'PURCHASE_ORDER_NOT_PAYABLE'
+    );
+  }
+
+  if (order.reservationExpiresAt && order.reservationExpiresAt <= now) {
+    await Payment.updateOne(
+      { _id: payment._id, status: 'INITIATED' },
+      { $set: { status: 'EXPIRED', expiredAt: now } },
+      { session }
+    );
+    if (!order.inventoryReleased) {
+      for (const item of order.items || []) {
+        await RentalItem.updateOne(
+          { _id: item.listingId, reservedQuantity: { $gte: item.quantity } },
+          { $inc: { availableQuantity: item.quantity, reservedQuantity: -item.quantity } },
+          { session }
+        );
+      }
+    }
+    await PurchaseOrder.updateOne(
+      { _id: order._id, orderStatus: 'PENDING_PAYMENT' },
+      {
+        $set: {
+          orderStatus: 'CANCELLED',
+          paymentStatus: 'EXPIRED',
+          cancellationStatus: 'CANCELLED',
+          cancellationReason: 'Stock reservation expired before mock payment completion',
+          inventoryReleased: true,
+          expiredAt: now,
+          reservationExpiresAt: null,
+        },
+        $push: {
+          statusHistory: {
+            fromStatus: 'PENDING_PAYMENT',
+            toStatus: 'CANCELLED',
+            actorId: actorUser.id,
+            reason: 'Stock reservation expired before mock payment completion',
+            changedAt: now,
+          },
+        },
+      },
+      { session }
+    );
+    return { expired: true, targetType: 'PURCHASE' };
+  }
+
+  if (
+    payment.purchaseAmountPaise !== (order.subtotalPaise ?? order.totalPaise) ||
+    payment.totalPayablePaise !== order.totalPaise
+  ) {
+    throw new ApiError(
+      409,
+      'Payment amount does not match the immutable purchase order total.',
+      'PAYMENT_AMOUNT_MISMATCH'
+    );
+  }
+
+  const providerOutcome = provider.completeOutcome({ payment, outcome, failureReason });
+
+  if (providerOutcome.status === 'SUCCEEDED') {
+    return confirmPurchasePaymentInTx({
+      session,
+      payment,
+      purchaseOrder: order,
+      actorId: actorUser.id,
+      providerPaymentId: providerOutcome.providerPaymentId,
+      receiptNumber: providerOutcome.receiptNumber,
+      reasonText: `CampusX demo purchase payment confirmed (${providerOutcome.receiptNumber})`,
+      now,
+    });
+  }
+
+  return failPurchasePaymentInTx({
+    session,
+    payment,
+    purchaseOrder: order,
+    actorId: actorUser.id,
+    failureReason: providerOutcome.failureReason,
+    reasonText: `Mock purchase payment failed (${providerOutcome.failureReason}); reservation remains open for retry`,
+    now,
+  });
+}
+
 async function handleServiceOrderPaymentCompletionInTx({
   session,
   payment,
@@ -688,6 +1050,18 @@ export async function mockCompletePayment({
       });
     }
 
+    if (payment.targetType === 'PURCHASE') {
+      return handlePurchasePaymentCompletionInTx({
+        session,
+        payment,
+        actorUser: renterUser,
+        outcome,
+        failureReason,
+        provider,
+        now,
+      });
+    }
+
     if (!payment.renterId || payment.renterId.toString() !== renterUser.id) {
       throw new ApiError(
         403,
@@ -807,7 +1181,9 @@ export async function mockCompletePayment({
     const expiredMessage =
       txResult.targetType === 'SERVICE_ORDER'
         ? 'Your service order payment hold has expired. Please submit a new order request.'
-        : 'Your booking payment hold has expired. Please place a new booking request.';
+        : txResult.targetType === 'PURCHASE'
+          ? 'Your stock reservation hold has expired. Please place a new purchase order.'
+          : 'Your booking payment hold has expired. Please place a new booking request.';
     throw new ApiError(409, expiredMessage, 'BOOKING_HOLD_EXPIRED');
   }
 
@@ -828,6 +1204,7 @@ export async function mockCompletePayment({
     payment: sanitizePayment(txResult.payment),
     booking: txResult.booking ? sanitizeBooking(txResult.booking) : null,
     serviceOrder: txResult.serviceOrder ? sanitizeServiceOrder(txResult.serviceOrder) : null,
+    purchaseOrder: txResult.purchaseOrder ? sanitizePurchaseOrder(txResult.purchaseOrder) : null,
     depositHold: txResult.depositHold ? sanitizeDepositHold(txResult.depositHold) : null,
     idempotent: Boolean(txResult.idempotent),
   };
@@ -868,12 +1245,17 @@ export async function listMyPayments(user, query) {
     filter.serviceOrderId = query.serviceOrderId;
   }
 
+  if (query.purchaseOrderId) {
+    filter.purchaseOrderId = query.purchaseOrderId;
+  }
+
   const skip = (query.page - 1) * query.limit;
 
   const [docs, total] = await Promise.all([
     Payment.find(filter)
       .populate('bookingId', SAFE_BOOKING_POPULATE)
       .populate('serviceOrderId', SAFE_SERVICE_ORDER_POPULATE)
+      .populate('purchaseOrderId', SAFE_PURCHASE_ORDER_POPULATE)
       .populate('itemId', SAFE_ITEM_POPULATE)
       .populate('serviceId', SAFE_SERVICE_POPULATE)
       .populate('renterId', SAFE_USER_POPULATE)
@@ -901,6 +1283,7 @@ export async function getPaymentById(user, paymentId) {
   const payment = await Payment.findById(paymentId)
     .populate('bookingId', SAFE_BOOKING_POPULATE)
     .populate('serviceOrderId', SAFE_SERVICE_ORDER_POPULATE)
+    .populate('purchaseOrderId', SAFE_PURCHASE_ORDER_POPULATE)
     .populate('itemId', SAFE_ITEM_POPULATE)
     .populate('serviceId', SAFE_SERVICE_POPULATE)
     .populate('renterId', SAFE_USER_POPULATE)

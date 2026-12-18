@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { env } from '../../config/env.js';
 import { Booking } from '../../models/Booking.js';
+import { PurchaseOrder } from '../../models/PurchaseOrder.js';
 import { Review, sanitizeReview } from '../../models/Review.js';
 import { ServiceOrder } from '../../models/ServiceOrder.js';
 import { User } from '../../models/User.js';
@@ -18,7 +19,13 @@ function toIdString(val) {
   return val._id ? val._id.toString() : val.toString();
 }
 
-async function resolveTargetForReview({ reviewerUser, targetType, bookingId, serviceOrderId }) {
+async function resolveTargetForReview({
+  reviewerUser,
+  targetType,
+  bookingId,
+  serviceOrderId,
+  purchaseOrderId,
+}) {
   const reviewerIdStr = String(reviewerUser.id);
   const userCollegeStr = reviewerUser.collegeId ? String(reviewerUser.collegeId) : '';
 
@@ -70,6 +77,62 @@ async function resolveTargetForReview({ reviewerUser, targetType, bookingId, ser
     };
   }
 
+  if (targetType === 'PURCHASE_ORDER') {
+    const purchaseOrder = await PurchaseOrder.findById(purchaseOrderId)
+      .populate('buyerId', SAFE_USER_POPULATE)
+      .populate('sellerId', SAFE_USER_POPULATE);
+
+    if (!purchaseOrder) {
+      throw new ApiError(404, 'Purchase order not found.', 'PURCHASE_ORDER_NOT_FOUND');
+    }
+
+    if (userCollegeStr && purchaseOrder.collegeId.toString() !== userCollegeStr) {
+      throw new ApiError(
+        403,
+        'You can only review purchase orders within your verified college.',
+        'CROSS_COLLEGE_ACCESS'
+      );
+    }
+
+    const buyerIdStr = toIdString(purchaseOrder.buyerId);
+    const sellerIdStr = toIdString(purchaseOrder.sellerId);
+    const isBuyer = buyerIdStr === reviewerIdStr;
+    const isSeller = purchaseOrder.sellerType === 'STUDENT' && sellerIdStr === reviewerIdStr;
+
+    if (!isBuyer && !isSeller) {
+      throw new ApiError(
+        403,
+        'Only the buyer or seller of this purchase order can leave a review.',
+        'NOT_ORDER_PARTICIPANT'
+      );
+    }
+
+    const revieweeUser = isBuyer ? purchaseOrder.sellerId : purchaseOrder.buyerId;
+    const revieweeIdStr = toIdString(revieweeUser);
+    if (!revieweeIdStr || revieweeIdStr === reviewerIdStr) {
+      throw new ApiError(400, 'Self-reviews are not allowed.', 'SELF_REVIEW_NOT_ALLOWED');
+    }
+
+    return {
+      targetDoc: purchaseOrder,
+      isCompleted: purchaseOrder.orderStatus === 'COMPLETED',
+      status: purchaseOrder.orderStatus,
+      collegeId: purchaseOrder.collegeId,
+      revieweeId: revieweeIdStr,
+      revieweeUser:
+        isBuyer && purchaseOrder.sellerType === 'COLLEGE'
+          ? {
+              _id: revieweeIdStr,
+              fullName: purchaseOrder.storeNameSnapshot || 'Official College Store',
+              department: 'Campus Store',
+              academicYear: '',
+              profileImage: '',
+            }
+          : revieweeUser,
+      contextLabel: purchaseOrder.items?.[0]?.title || purchaseOrder.orderNumber || 'Purchase Order',
+    };
+  }
+
   const order = await ServiceOrder.findById(serviceOrderId)
     .populate('buyerId', SAFE_USER_POPULATE)
     .populate('providerId', SAFE_USER_POPULATE);
@@ -117,13 +180,14 @@ async function resolveTargetForReview({ reviewerUser, targetType, bookingId, ser
 }
 
 export async function createReview(reviewerUser, payload) {
-  const { targetType, bookingId, serviceOrderId, rating, comment } = payload;
+  const { targetType, bookingId, serviceOrderId, purchaseOrderId, rating, comment } = payload;
 
   const target = await resolveTargetForReview({
     reviewerUser,
     targetType,
     bookingId,
     serviceOrderId,
+    purchaseOrderId,
   });
 
   if (!target.isCompleted) {
@@ -137,7 +201,9 @@ export async function createReview(reviewerUser, payload) {
   const existingFilter =
     targetType === 'RENTAL_BOOKING'
       ? { bookingId: target.targetDoc._id, reviewerId: reviewerUser.id }
-      : { serviceOrderId: target.targetDoc._id, reviewerId: reviewerUser.id };
+      : targetType === 'PURCHASE_ORDER'
+        ? { purchaseOrderId: target.targetDoc._id, reviewerId: reviewerUser.id }
+        : { serviceOrderId: target.targetDoc._id, reviewerId: reviewerUser.id };
 
   const existing = await Review.findOne(existingFilter).select('_id');
   if (existing) {
@@ -159,6 +225,7 @@ export async function createReview(reviewerUser, payload) {
       targetType,
       bookingId: targetType === 'RENTAL_BOOKING' ? target.targetDoc._id : null,
       serviceOrderId: targetType === 'SERVICE_ORDER' ? target.targetDoc._id : null,
+      purchaseOrderId: targetType === 'PURCHASE_ORDER' ? target.targetDoc._id : null,
       rating,
       comment: cleanComment,
     });
@@ -184,7 +251,11 @@ export async function createReview(reviewerUser, payload) {
     type: NOTIFICATION_TYPE.NEW_REVIEW,
     title: `New ${rating}-star review received`,
     message: `${reviewerUser.fullName || 'A peer'} rated your ${
-      targetType === 'RENTAL_BOOKING' ? 'rental' : 'service order'
+      targetType === 'RENTAL_BOOKING'
+        ? 'rental'
+        : targetType === 'PURCHASE_ORDER'
+          ? 'purchase order'
+          : 'service order'
     } ("${target.contextLabel}") ${rating}/5.`,
     entityType: 'REVIEW',
     entityId: createdReview._id,
@@ -233,9 +304,14 @@ export async function updateReview(reviewerUser, reviewId, { comment }) {
 }
 
 export async function checkReviewEligibility(reviewerUser, query) {
-  if (query.bookingId || query.serviceOrderId) {
+  if (query.bookingId || query.serviceOrderId || query.purchaseOrderId) {
     const inferredTargetType =
-      query.targetType || (query.bookingId ? 'RENTAL_BOOKING' : 'SERVICE_ORDER');
+      query.targetType ||
+      (query.bookingId
+        ? 'RENTAL_BOOKING'
+        : query.purchaseOrderId
+          ? 'PURCHASE_ORDER'
+          : 'SERVICE_ORDER');
 
     if (inferredTargetType === 'RENTAL_BOOKING' && !query.bookingId) {
       throw new ApiError(400, 'bookingId is required for RENTAL_BOOKING eligibility check.', 'INVALID_QUERY');
@@ -243,18 +319,24 @@ export async function checkReviewEligibility(reviewerUser, query) {
     if (inferredTargetType === 'SERVICE_ORDER' && !query.serviceOrderId) {
       throw new ApiError(400, 'serviceOrderId is required for SERVICE_ORDER eligibility check.', 'INVALID_QUERY');
     }
+    if (inferredTargetType === 'PURCHASE_ORDER' && !query.purchaseOrderId) {
+      throw new ApiError(400, 'purchaseOrderId is required for PURCHASE_ORDER eligibility check.', 'INVALID_QUERY');
+    }
 
     const target = await resolveTargetForReview({
       reviewerUser,
       targetType: inferredTargetType,
       bookingId: query.bookingId,
       serviceOrderId: query.serviceOrderId,
+      purchaseOrderId: query.purchaseOrderId,
     });
 
     const existingFilter =
       inferredTargetType === 'RENTAL_BOOKING'
         ? { bookingId: target.targetDoc._id, reviewerId: reviewerUser.id }
-        : { serviceOrderId: target.targetDoc._id, reviewerId: reviewerUser.id };
+        : inferredTargetType === 'PURCHASE_ORDER'
+          ? { purchaseOrderId: target.targetDoc._id, reviewerId: reviewerUser.id }
+          : { serviceOrderId: target.targetDoc._id, reviewerId: reviewerUser.id };
 
     const existingDoc = await Review.findOne(existingFilter)
       .populate('reviewerId', SAFE_USER_POPULATE)
@@ -293,7 +375,7 @@ export async function checkReviewEligibility(reviewerUser, query) {
   }
 
   // No specific transaction ID passed -> list all completed rentals & service orders awaiting review
-  const [completedBookings, completedOrders] = await Promise.all([
+  const [completedBookings, completedOrders, completedPurchases] = await Promise.all([
     Booking.find({
       status: 'COMPLETED',
       $or: [{ renterId: reviewerUser.id }, { ownerId: reviewerUser.id }],
@@ -311,24 +393,40 @@ export async function checkReviewEligibility(reviewerUser, query) {
       .limit(50)
       .populate('buyerId', SAFE_USER_POPULATE)
       .populate('providerId', SAFE_USER_POPULATE),
+    PurchaseOrder.find({
+      orderStatus: 'COMPLETED',
+      $or: [
+        { buyerId: reviewerUser.id },
+        { sellerId: reviewerUser.id, sellerType: 'STUDENT' },
+      ],
+    })
+      .sort({ completedAt: -1 })
+      .limit(50)
+      .populate('buyerId', SAFE_USER_POPULATE)
+      .populate('sellerId', SAFE_USER_POPULATE),
   ]);
 
   const bookingIds = completedBookings.map((b) => b._id);
   const orderIds = completedOrders.map((o) => o._id);
+  const purchaseOrderIds = completedPurchases.map((p) => p._id);
 
   const authoredReviews = await Review.find({
     reviewerId: reviewerUser.id,
     $or: [
       ...(bookingIds.length ? [{ bookingId: { $in: bookingIds } }] : []),
       ...(orderIds.length ? [{ serviceOrderId: { $in: orderIds } }] : []),
+      ...(purchaseOrderIds.length ? [{ purchaseOrderId: { $in: purchaseOrderIds } }] : []),
     ],
-  }).select('bookingId serviceOrderId');
+  }).select('bookingId serviceOrderId purchaseOrderId');
 
   const reviewedBookingSet = new Set(
     authoredReviews.filter((r) => r.bookingId).map((r) => r.bookingId.toString())
   );
   const reviewedOrderSet = new Set(
     authoredReviews.filter((r) => r.serviceOrderId).map((r) => r.serviceOrderId.toString())
+  );
+  const reviewedPurchaseSet = new Set(
+    authoredReviews.filter((r) => r.purchaseOrderId).map((r) => r.purchaseOrderId.toString())
   );
 
   const pendingItems = [];
@@ -374,6 +472,34 @@ export async function checkReviewEligibility(reviewerUser, query) {
         ? {
             id: toIdString(peer),
             fullName: peer.fullName,
+            department: peer.department || '',
+            profileImage: peer.profileImage || '',
+          }
+        : null,
+    });
+  }
+
+  for (const po of completedPurchases) {
+    if (reviewedPurchaseSet.has(po._id.toString())) continue;
+    const isBuyer = toIdString(po.buyerId) === String(reviewerUser.id);
+    const peer = isBuyer ? po.sellerId : po.buyerId;
+    pendingItems.push({
+      targetType: 'PURCHASE_ORDER',
+      targetId: po._id.toString(),
+      bookingId: null,
+      serviceOrderId: null,
+      purchaseOrderId: po._id.toString(),
+      title: po.items?.[0]?.title || 'Marketplace Purchase',
+      subtitle: po.orderNumber,
+      roleLabel: isBuyer ? 'Rate Seller' : 'Rate Buyer',
+      completedAt: po.completedAt || po.updatedAt,
+      reviewee: peer
+        ? {
+            id: toIdString(peer),
+            fullName:
+              isBuyer && po.sellerType === 'COLLEGE'
+                ? po.storeNameSnapshot || 'Official College Store'
+                : peer.fullName,
             department: peer.department || '',
             profileImage: peer.profileImage || '',
           }

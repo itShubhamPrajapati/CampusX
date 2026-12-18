@@ -5,7 +5,7 @@ const { Schema } = mongoose;
 
 export const PAYMENT_PROVIDERS = ['MOCK', 'RAZORPAY'];
 export const PAYMENT_ENVIRONMENTS = ['MOCK', 'TEST'];
-export const PAYMENT_TARGET_TYPES = ['BOOKING', 'SERVICE_ORDER'];
+export const PAYMENT_TARGET_TYPES = ['BOOKING', 'SERVICE_ORDER', 'PURCHASE'];
 export const PAYMENT_STATUSES = [
   'CREATED',
   'INITIATED',
@@ -72,6 +72,11 @@ const paymentSchema = new Schema(
       ref: 'ServiceOrder',
       default: null,
     },
+    purchaseOrderId: {
+      type: Schema.Types.ObjectId,
+      ref: 'PurchaseOrder',
+      default: null,
+    },
     renterId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
@@ -100,6 +105,11 @@ const paymentSchema = new Schema(
     serviceId: {
       type: Schema.Types.ObjectId,
       ref: 'Service',
+      default: null,
+    },
+    sellerType: {
+      type: String,
+      enum: ['STUDENT', 'COLLEGE', null],
       default: null,
     },
     collegeId: {
@@ -167,6 +177,7 @@ const paymentSchema = new Schema(
     },
     rentalAmountPaise: paiseField(0),
     serviceAmountPaise: paiseField(0),
+    purchaseAmountPaise: paiseField(0),
     depositAmountPaise: paiseField(0),
     totalPayablePaise: paiseField(0),
     status: {
@@ -257,18 +268,25 @@ const paymentSchema = new Schema(
 
 paymentSchema.pre('validate', function validatePaymentTarget() {
   if (this.targetType === 'BOOKING') {
-    if (!this.bookingId || this.serviceOrderId) {
-      throw new Error('BOOKING payments must include bookingId and omit serviceOrderId.');
+    if (!this.bookingId || this.serviceOrderId || this.purchaseOrderId) {
+      throw new Error('BOOKING payments must include bookingId and omit serviceOrderId/purchaseOrderId.');
     }
     if (!this.renterId || !this.ownerId || !this.itemId) {
       throw new Error('BOOKING payments require renterId, ownerId, and itemId.');
     }
   } else if (this.targetType === 'SERVICE_ORDER') {
-    if (!this.serviceOrderId || this.bookingId) {
-      throw new Error('SERVICE_ORDER payments must include serviceOrderId and omit bookingId.');
+    if (!this.serviceOrderId || this.bookingId || this.purchaseOrderId) {
+      throw new Error('SERVICE_ORDER payments must include serviceOrderId and omit bookingId/purchaseOrderId.');
     }
     if (!this.buyerId || !this.providerId || !this.serviceId) {
       throw new Error('SERVICE_ORDER payments require buyerId, providerId, and serviceId.');
+    }
+  } else if (this.targetType === 'PURCHASE') {
+    if (!this.purchaseOrderId || this.bookingId || this.serviceOrderId) {
+      throw new Error('PURCHASE payments must include purchaseOrderId and omit bookingId/serviceOrderId.');
+    }
+    if (!this.buyerId || !this.ownerId) {
+      throw new Error('PURCHASE payments require buyerId and ownerId.');
     }
   }
 });
@@ -312,6 +330,16 @@ paymentSchema.index(
   }
 );
 paymentSchema.index(
+  { purchaseOrderId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: PAID_PAYMENT_STATUSES },
+      purchaseOrderId: { $type: 'objectId' },
+    },
+  }
+);
+paymentSchema.index(
   { renterId: 1, idempotencyKey: 1 },
   {
     unique: true,
@@ -333,6 +361,7 @@ paymentSchema.index(
 );
 paymentSchema.index({ bookingId: 1, createdAt: -1 });
 paymentSchema.index({ serviceOrderId: 1, createdAt: -1 });
+paymentSchema.index({ purchaseOrderId: 1, createdAt: -1 });
 paymentSchema.index({ renterId: 1, createdAt: -1 });
 paymentSchema.index({ ownerId: 1, createdAt: -1 });
 paymentSchema.index({ buyerId: 1, createdAt: -1 });
@@ -358,12 +387,14 @@ export function sanitizePayment(doc) {
     targetType: obj.targetType || 'BOOKING',
     bookingId: formatRef(obj.bookingId),
     serviceOrderId: formatRef(obj.serviceOrderId),
+    purchaseOrderId: formatRef(obj.purchaseOrderId),
     renterId: formatRef(obj.renterId),
     ownerId: formatRef(obj.ownerId),
     itemId: formatRef(obj.itemId),
     buyerId: formatRef(obj.buyerId),
     providerId: formatRef(obj.providerId),
     serviceId: formatRef(obj.serviceId),
+    sellerType: obj.sellerType || null,
     collegeId: formatRef(obj.collegeId),
     provider: obj.provider,
     providerEnvironment: obj.providerEnvironment || (obj.provider === 'RAZORPAY' ? 'TEST' : 'MOCK'),
@@ -382,6 +413,7 @@ export function sanitizePayment(doc) {
     currency: obj.currency,
     rentalAmountPaise: obj.rentalAmountPaise ?? 0,
     serviceAmountPaise: obj.serviceAmountPaise ?? 0,
+    purchaseAmountPaise: obj.purchaseAmountPaise ?? 0,
     depositAmountPaise: obj.depositAmountPaise ?? 0,
     totalPayablePaise: obj.totalPayablePaise,
     status: obj.status,

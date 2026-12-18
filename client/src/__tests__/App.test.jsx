@@ -109,7 +109,7 @@ describe('CampusX Phase 2 Routing, Auth Screens & Access Control', () => {
   it('renders public Home, Rentals, Services, Auth pages, and 404 NotFound', () => {
     renderWithAuth('/');
     expect(
-      screen.getByRole('heading', { name: /Campus\s*X — Rent\. Share\. Earn\. Connect\./i })
+      screen.getByRole('heading', { name: /Campus\s*X — Rent\. Buy\. Sell\. Share\. Earn\. Connect\./i })
     ).toBeInTheDocument();
 
     renderWithAuth('/login');

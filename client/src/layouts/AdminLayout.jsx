@@ -12,6 +12,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Store,
   TrendingUp,
   User,
   Users,
@@ -32,9 +33,9 @@ function PillRouterLink({ href, ...rest }) {
 
 const ADMIN_PILL_LINKS = [
   { href: '/admin', label: 'Overview' },
+  { href: '/admin/college-store', label: 'College Store' },
   { href: '/admin/analytics', label: 'Analytics' },
-  { href: '/admin/users', label: 'Directory' },
-  { href: '/admin/disputes', label: 'Disputes' },
+  { href: '/admin/listings', label: 'Moderation' },
   { href: '/admin/transactions', label: 'Transactions' },
 ];
 
@@ -43,6 +44,7 @@ const ADMIN_SECTIONS = [
     heading: 'Overview & Insights',
     links: [
       { to: '/admin', label: 'Overview & Verifications', icon: ShieldCheck },
+      { to: '/admin/college-store', label: 'Official College Store', icon: Store },
       { to: '/admin/analytics', label: 'Analytics & Charts', icon: BarChart3 },
       { to: '/admin/marketplace', label: 'Marketplace Insights', icon: TrendingUp },
     ],
@@ -51,7 +53,7 @@ const ADMIN_SECTIONS = [
     heading: 'Governance & Moderation',
     links: [
       { to: '/admin/users', label: 'Student Directory', icon: Users },
-      { to: '/admin/listings', label: 'Rental Moderation', icon: Package },
+      { to: '/admin/listings', label: 'Marketplace Moderation', icon: Package },
       { to: '/admin/services', label: 'Service Moderation', icon: Briefcase },
       { to: '/admin/transactions', label: 'Transactions Oversight', icon: Receipt },
       { to: '/admin/disputes', label: 'Dispute Resolution', icon: ShieldAlert },

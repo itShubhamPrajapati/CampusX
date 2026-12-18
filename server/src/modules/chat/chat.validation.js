@@ -16,6 +16,7 @@ export const ensureConversationSchema = z
     contextType: z.enum(CONVERSATION_CONTEXT_TYPES),
     bookingId: objectIdSchema.optional(),
     serviceOrderId: objectIdSchema.optional(),
+    purchaseOrderId: objectIdSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.contextType === 'BOOKING' && !data.bookingId) {
@@ -30,6 +31,13 @@ export const ensureConversationSchema = z
         code: z.ZodIssueCode.custom,
         path: ['serviceOrderId'],
         message: 'serviceOrderId is required when contextType is SERVICE_ORDER.',
+      });
+    }
+    if (data.contextType === 'PURCHASE_ORDER' && !data.purchaseOrderId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['purchaseOrderId'],
+        message: 'purchaseOrderId is required when contextType is PURCHASE_ORDER.',
       });
     }
   });

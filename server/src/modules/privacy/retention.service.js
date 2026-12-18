@@ -10,6 +10,7 @@ import { HandoverToken } from '../../models/HandoverToken.js';
 import { Message } from '../../models/Message.js';
 import { Notification } from '../../models/Notification.js';
 import { PasswordResetToken } from '../../models/PasswordResetToken.js';
+import { OPEN_PURCHASE_ORDER_STATUSES, PurchaseOrder } from '../../models/PurchaseOrder.js';
 import { RefreshSession } from '../../models/RefreshSession.js';
 import { RentalItem } from '../../models/RentalItem.js';
 import { Report } from '../../models/Report.js';
@@ -122,20 +123,25 @@ export async function checkUserErasureEligibility(userId) {
     throw new ApiError(404, 'User account not found.', 'USER_NOT_FOUND');
   }
 
-  const [openBookingsCount, openOrdersCount, openDisputesCount] = await Promise.all([
-    Booking.countDocuments({
-      $or: [{ renterId: userId }, { ownerId: userId }],
-      status: { $in: OPEN_BOOKING_STATUSES },
-    }),
-    ServiceOrder.countDocuments({
-      $or: [{ buyerId: userId }, { providerId: userId }],
-      status: { $in: OPEN_SERVICE_ORDER_STATUSES },
-    }),
-    Dispute.countDocuments({
-      $or: [{ renterId: userId }, { ownerId: userId }],
-      status: { $in: ['OPEN', 'UNDER_REVIEW'] },
-    }),
-  ]);
+  const [openBookingsCount, openOrdersCount, openPurchaseOrdersCount, openDisputesCount] =
+    await Promise.all([
+      Booking.countDocuments({
+        $or: [{ renterId: userId }, { ownerId: userId }],
+        status: { $in: OPEN_BOOKING_STATUSES },
+      }),
+      ServiceOrder.countDocuments({
+        $or: [{ buyerId: userId }, { providerId: userId }],
+        status: { $in: OPEN_SERVICE_ORDER_STATUSES },
+      }),
+      PurchaseOrder.countDocuments({
+        $or: [{ buyerId: userId }, { sellerId: userId }],
+        orderStatus: { $in: OPEN_PURCHASE_ORDER_STATUSES },
+      }),
+      Dispute.countDocuments({
+        $or: [{ renterId: userId }, { ownerId: userId }],
+        status: { $in: ['OPEN', 'UNDER_REVIEW'] },
+      }),
+    ]);
 
   const legalHoldActive = Boolean(user.privacyPreferences?.legalHold?.active);
   const blockReasons = [];
@@ -150,6 +156,11 @@ export async function checkUserErasureEligibility(userId) {
   if (openOrdersCount > 0) {
     blockReasons.push(`${openOrdersCount} active service order(s) must complete or cancel first.`);
   }
+  if (openPurchaseOrdersCount > 0) {
+    blockReasons.push(
+      `${openPurchaseOrdersCount} open or active marketplace purchase order(s) must complete or cancel first.`
+    );
+  }
   if (openDisputesCount > 0) {
     blockReasons.push(`${openDisputesCount} unresolved dispute(s) preserve records under legal hold.`);
   }
@@ -159,6 +170,7 @@ export async function checkUserErasureEligibility(userId) {
     legalHoldActive,
     openBookingsCount,
     openOrdersCount,
+    openPurchaseOrdersCount,
     openDisputesCount,
     blockReasons,
     preservedCategories: [

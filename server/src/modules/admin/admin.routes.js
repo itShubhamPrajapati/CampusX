@@ -23,6 +23,7 @@ import * as adminController from './admin.controller.js';
 import * as adminPhase8Controller from './adminPhase8.controller.js';
 import {
   adminAuditLogsQuerySchema,
+  adminModerateListingApprovalSchema,
   adminModerateListingStatusSchema,
   adminRentalsQuerySchema,
   adminServicesQuerySchema,
@@ -156,6 +157,12 @@ router.patch(
   validateParams(resourceIdParamSchema),
   validateBody(adminModerateListingStatusSchema),
   asyncHandler(adminPhase8Controller.moderateRentalStatus)
+);
+router.patch(
+  '/rentals/:id/moderation',
+  validateParams(resourceIdParamSchema),
+  validateBody(adminModerateListingApprovalSchema),
+  asyncHandler(adminPhase8Controller.moderateRentalApproval)
 );
 
 router.get('/services', validateQuery(adminServicesQuerySchema), asyncHandler(adminPhase8Controller.listServices));

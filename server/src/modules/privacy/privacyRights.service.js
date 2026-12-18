@@ -16,6 +16,7 @@ import {
 } from '../../models/ParentalConsentRecord.js';
 import { Payment } from '../../models/Payment.js';
 import { PrivacyGrievance, sanitizePrivacyGrievance } from '../../models/PrivacyGrievance.js';
+import { PurchaseOrder } from '../../models/PurchaseOrder.js';
 import { RentalItem } from '../../models/RentalItem.js';
 import { Review } from '../../models/Review.js';
 import { Service } from '../../models/Service.js';
@@ -93,6 +94,7 @@ export async function buildUserPersonalDataExport(userId) {
     parentalDoc,
     rentals,
     bookings,
+    purchaseOrders,
     payments,
     deposits,
     serviceProfile,
@@ -110,10 +112,13 @@ export async function buildUserPersonalDataExport(userId) {
     DataNomination.findOne({ userId }).lean(),
     ParentalConsentRecord.findOne({ childUserId: userId }).lean(),
     RentalItem.find({ ownerId: userId })
-      .select('title category condition status pricing pickupLocation createdAt')
+      .select('title category condition listingType status pricing salePricePaise stockQuantity pickupLocation createdAt')
       .lean(),
     Booking.find({ $or: [{ renterId: userId }, { ownerId: userId }] })
       .select('bookingNumber status startDate endDate rentalDays priceSnapshot createdAt')
+      .lean(),
+    PurchaseOrder.find({ $or: [{ buyerId: userId }, { sellerId: userId }] })
+      .select('orderNumber sellerType orderStatus paymentStatus totalPaise items createdAt')
       .lean(),
     Payment.find({
       $or: [{ renterId: userId }, { ownerId: userId }, { buyerId: userId }, { providerId: userId }],
@@ -168,6 +173,7 @@ export async function buildUserPersonalDataExport(userId) {
     marketplace: {
       rentalListingsOwned: rentals,
       bookings,
+      purchaseOrders,
       serviceProviderProfile: serviceProfile,
       servicesOffered: services,
       serviceOrders,

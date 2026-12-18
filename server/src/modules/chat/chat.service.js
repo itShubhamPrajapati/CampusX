@@ -1,6 +1,7 @@
 import { Booking } from '../../models/Booking.js';
 import { Conversation, sanitizeConversation } from '../../models/Conversation.js';
 import { Message, sanitizeMessage } from '../../models/Message.js';
+import { PurchaseOrder } from '../../models/PurchaseOrder.js';
 import { ServiceOrder } from '../../models/ServiceOrder.js';
 import { emitToConversation, emitToUser } from '../../realtime/socketEmitter.js';
 import { ApiError } from '../../utils/ApiError.js';
@@ -19,7 +20,8 @@ async function loadPopulatedConversation(id, currentUserId = null) {
       select: 'bookingNumber status startDate endDate itemId',
       populate: { path: 'itemId', select: 'title' },
     })
-    .populate('serviceOrderId', 'orderNumber status serviceTitleSnapshot');
+    .populate('serviceOrderId', 'orderNumber status serviceTitleSnapshot')
+    .populate('purchaseOrderId', 'orderNumber orderStatus sellerType items');
   return sanitizeConversation(doc, currentUserId);
 }
 
@@ -57,6 +59,7 @@ export async function getOrCreateConversation({
   contextType,
   bookingId = null,
   serviceOrderId = null,
+  purchaseOrderId = null,
 }) {
   if (!user.collegeId) {
     throw new ApiError(403, 'College membership is required for chat.', 'COLLEGE_MEMBERSHIP_REQUIRED');
@@ -92,6 +95,28 @@ export async function getOrCreateConversation({
     collegeId = booking.collegeId;
     participantIds = [renterStr, ownerStr].sort();
     filter = { bookingId: booking._id };
+  } else if (contextType === 'PURCHASE_ORDER') {
+    const po = await PurchaseOrder.findById(purchaseOrderId)
+      .select('buyerId sellerId collegeId sellerType')
+      .lean();
+    if (!po) {
+      throw new ApiError(404, 'Associated purchase order not found.', 'PURCHASE_ORDER_NOT_FOUND');
+    }
+    if (po.collegeId.toString() !== user.collegeId.toString()) {
+      throw new ApiError(403, 'Cross-college chat access is denied.', 'COLLEGE_SCOPE_DENIED');
+    }
+    const buyerStr = po.buyerId.toString();
+    const sellerStr = po.sellerId.toString();
+    if (user.id !== buyerStr && user.id !== sellerStr) {
+      throw new ApiError(
+        403,
+        'Only the buyer and seller of this purchase order can chat here.',
+        'NOT_TRANSACTION_PARTY'
+      );
+    }
+    collegeId = po.collegeId;
+    participantIds = [buyerStr, sellerStr].sort();
+    filter = { purchaseOrderId: po._id };
   } else {
     const order = await ServiceOrder.findById(serviceOrderId)
       .select('buyerId providerId collegeId')
@@ -127,6 +152,7 @@ export async function getOrCreateConversation({
         contextType,
         bookingId: contextType === 'BOOKING' ? bookingId : null,
         serviceOrderId: contextType === 'SERVICE_ORDER' ? serviceOrderId : null,
+        purchaseOrderId: contextType === 'PURCHASE_ORDER' ? purchaseOrderId : null,
         unreadCounts: {
           [participantIds[0]]: 0,
           [participantIds[1]]: 0,
@@ -172,6 +198,7 @@ export async function listMyConversations(user, query) {
         populate: { path: 'itemId', select: 'title' },
       })
       .populate('serviceOrderId', 'orderNumber status serviceTitleSnapshot')
+      .populate('purchaseOrderId', 'orderNumber orderStatus sellerType items')
       .sort({ lastMessageAt: -1, updatedAt: -1 })
       .skip(skip)
       .limit(query.limit),

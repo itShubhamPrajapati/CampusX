@@ -8,17 +8,21 @@ import { Modal } from '../components/ui/Modal.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import {
   useAdminRentalsQuery,
+  useModerateRentalApprovalMutation,
   useModerateRentalStatusMutation,
 } from '../features/admin/adminHooks.js';
 import { AdminCollegeSelect } from '../features/admin/components/AdminCollegeSelect.jsx';
 import { CsvExportButton } from '../features/admin/components/CsvExportButton.jsx';
-import { RENTAL_CATEGORY_OPTIONS } from '../features/rentals/rentalSchemas.js';
+import { ModerationStatusBadge } from '../features/marketplace/components/PurchaseOrderStatusBadge.jsx';
+import { MARKETPLACE_CATEGORY_OPTIONS } from '../features/marketplace/marketplaceSchemas.js';
 import { formatPaiseToINR } from '../utils/formatters.js';
 
 export function AdminListings() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('ALL');
   const [status, setStatus] = useState('ALL');
+  const [moderationStatus, setModerationStatus] = useState('ALL');
+  const [sellerType, setSellerType] = useState('ALL');
   const [collegeId, setCollegeId] = useState('');
   const [page, setPage] = useState(1);
   const [moderatingItem, setModeratingItem] = useState(null);
@@ -29,11 +33,14 @@ export function AdminListings() {
     search,
     category,
     status,
+    moderationStatus,
+    sellerType,
     ...(collegeId ? { collegeId } : {}),
     page,
     limit: 15,
   });
   const moderateMutation = useModerateRentalStatusMutation();
+  const approvalMutation = useModerateRentalApprovalMutation();
 
   const listings = listQuery.data?.data?.listings ?? [];
   const pagination = listQuery.data?.data?.pagination ?? { page: 1, totalPages: 1 };
@@ -57,6 +64,27 @@ export function AdminListings() {
       setReason('');
     } catch (error) {
       toast.error(error?.message || 'Unable to moderate rental listing.');
+    }
+  }
+
+  async function handleApprovalDecision(item, nextModeration) {
+    if ((nextModeration === 'REJECTED' || nextModeration === 'SUSPENDED') && reason.trim().length < 5) {
+      toast.error('Please enter at least 5 characters explaining the rejection/suspension.');
+      return;
+    }
+    try {
+      await approvalMutation.mutateAsync({
+        id: item.id,
+        payload: {
+          moderationStatus: nextModeration,
+          reason: reason.trim() || 'Listing verified and approved by CampusX Admin.',
+        },
+      });
+      toast.success(`Listing moderation updated to ${nextModeration}.`);
+      setModeratingItem(null);
+      setReason('');
+    } catch (error) {
+      toast.error(error?.message || 'Unable to update listing approval.');
     }
   }
 
@@ -102,11 +130,41 @@ export function AdminListings() {
           className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
         >
           <option value="ALL">All Categories</option>
-          {RENTAL_CATEGORY_OPTIONS.map((opt) => (
+          {MARKETPLACE_CATEGORY_OPTIONS.filter((c) => c.value !== 'ALL').map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>
           ))}
+        </select>
+
+        <select
+          aria-label="Moderation status filter"
+          value={moderationStatus}
+          onChange={(e) => {
+            setModerationStatus(e.target.value);
+            setPage(1);
+          }}
+          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
+        >
+          <option value="ALL">All Approval States</option>
+          <option value="PENDING_APPROVAL">Pending Approval</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="SUSPENDED">Suspended</option>
+        </select>
+
+        <select
+          aria-label="Seller type filter"
+          value={sellerType}
+          onChange={(e) => {
+            setSellerType(e.target.value);
+            setPage(1);
+          }}
+          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
+        >
+          <option value="ALL">All Sellers</option>
+          <option value="STUDENT">Peer Students</option>
+          <option value="COLLEGE">Official Store</option>
         </select>
 
         <select
@@ -133,7 +191,12 @@ export function AdminListings() {
           }}
         />
 
-        {(search || category !== 'ALL' || status !== 'ALL' || collegeId) && (
+        {(search ||
+          category !== 'ALL' ||
+          moderationStatus !== 'ALL' ||
+          sellerType !== 'ALL' ||
+          status !== 'ALL' ||
+          collegeId) && (
           <Button
             type="button"
             size="sm"
@@ -141,6 +204,8 @@ export function AdminListings() {
             onClick={() => {
               setSearch('');
               setCategory('ALL');
+              setModerationStatus('ALL');
+              setSellerType('ALL');
               setStatus('ALL');
               setCollegeId('');
               setPage(1);
@@ -175,31 +240,49 @@ export function AdminListings() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-bold text-neutral-900">{item.title}</p>
+                    <ModerationStatusBadge status={item.moderationStatus || 'APPROVED'} />
                     <Badge variant={item.status === 'ACTIVE' ? 'success' : 'neutral'}>
                       {item.status}
                     </Badge>
-                    <Badge variant="info">{item.category}</Badge>
+                    <Badge variant="info">{item.listingType || 'RENT'}</Badge>
+                    <Badge variant="neutral">{item.category}</Badge>
                   </div>
                   <p className="mt-1 text-xs text-neutral-500">
                     Owner: {item.owner?.fullName || 'Student'}
-                    {item.college?.name ? ` • ${item.college.name}` : ''} •{' '}
-                    {formatPaiseToINR(item.pricing?.perDayPaise)}/day • Deposit:{' '}
-                    {formatPaiseToINR(item.depositPaise)}
+                    {item.college?.name ? ` • ${item.college.name}` : ''}
+                    {Number.isInteger(item.salePricePaise)
+                      ? ` • Sale: ${formatPaiseToINR(item.salePricePaise, { compactWholeRupees: true })}`
+                      : ''}
+                    {Number.isInteger(item.pricing?.perDayPaise)
+                      ? ` • Rent: ${formatPaiseToINR(item.pricing.perDayPaise, { compactWholeRupees: true })}/day`
+                      : ''}
                     {item.pickupLocation ? ` • Pickup: ${item.pickupLocation}` : ''}
                   </p>
                 </div>
 
                 {item.status !== 'ARCHIVED' && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setModeratingItem(moderatingItem?.id === item.id ? null : item);
-                      setReason('');
-                    }}
-                  >
-                    Moderate Status
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    {item.moderationStatus === 'PENDING_APPROVAL' && (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        isLoading={approvalMutation.isPending}
+                        onClick={() => handleApprovalDecision(item, 'APPROVED')}
+                      >
+                        Approve Listing
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setModeratingItem(moderatingItem?.id === item.id ? null : item);
+                        setReason('');
+                      }}
+                    >
+                      Moderate Status
+                    </Button>
+                  </div>
                 )}
               </div>
 
@@ -214,6 +297,26 @@ export function AdminListings() {
                     className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-900"
                   />
                   <div className="flex flex-wrap gap-2">
+                    {item.moderationStatus !== 'APPROVED' && (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        isLoading={approvalMutation.isPending}
+                        onClick={() => handleApprovalDecision(item, 'APPROVED')}
+                      >
+                        Approve &amp; Activate
+                      </Button>
+                    )}
+                    {item.moderationStatus === 'PENDING_APPROVAL' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        isLoading={approvalMutation.isPending}
+                        onClick={() => handleApprovalDecision(item, 'REJECTED')}
+                      >
+                        Reject Listing
+                      </Button>
+                    )}
                     {item.status === 'PAUSED' && (
                       <Button
                         size="sm"

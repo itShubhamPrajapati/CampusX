@@ -32,6 +32,8 @@ export function AdminSettings() {
   const [rentalsEnabled, setRentalsEnabled] = useState(true);
   const [servicesEnabled, setServicesEnabled] = useState(true);
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  const [marketplaceSalesEnabled, setMarketplaceSalesEnabled] = useState(true);
+  const [collegeStoreEnabled, setCollegeStoreEnabled] = useState(true);
   const [confirmGlobalSave, setConfirmGlobalSave] = useState(false);
 
   useEffect(() => {
@@ -47,6 +49,8 @@ export function AdminSettings() {
       setRentalsEnabled(data.global.rentalsEnabled !== false);
       setServicesEnabled(data.global.servicesEnabled !== false);
       setRegistrationEnabled(data.global.registrationEnabled !== false);
+      setMarketplaceSalesEnabled(data.global.marketplaceSalesEnabled !== false);
+      setCollegeStoreEnabled(data.global.collegeStoreEnabled !== false);
     }
   }, [data]);
 
@@ -80,6 +84,8 @@ export function AdminSettings() {
         rentalsEnabled,
         servicesEnabled,
         registrationEnabled,
+        marketplaceSalesEnabled,
+        collegeStoreEnabled,
       });
       toast.success('Global platform settings updated and audit logged.');
       setConfirmGlobalSave(false);
@@ -233,6 +239,24 @@ export function AdminSettings() {
               disabled={!canEditGlobal}
               checked={registrationEnabled}
               onChange={(e) => setRegistrationEnabled(e.target.checked)}
+            />
+          </label>
+          <label className="flex items-center justify-between rounded-xl border border-neutral-200 p-3.5 text-xs">
+            <span className="font-semibold text-neutral-800">Marketplace Product Sales Enabled</span>
+            <input
+              type="checkbox"
+              disabled={!canEditGlobal}
+              checked={marketplaceSalesEnabled}
+              onChange={(e) => setMarketplaceSalesEnabled(e.target.checked)}
+            />
+          </label>
+          <label className="flex items-center justify-between rounded-xl border border-neutral-200 p-3.5 text-xs">
+            <span className="font-semibold text-neutral-800">Official College Store Enabled</span>
+            <input
+              type="checkbox"
+              disabled={!canEditGlobal}
+              checked={collegeStoreEnabled}
+              onChange={(e) => setCollegeStoreEnabled(e.target.checked)}
             />
           </label>
         </div>

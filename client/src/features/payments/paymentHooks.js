@@ -13,7 +13,7 @@ const SETTLED_PAYMENT_STATUSES = new Set([
   'PARTIALLY_REFUNDED',
   'REFUNDED',
 ]);
-const ACTIVE_CHECKOUT_TARGET_STATUSES = new Set(['PAYMENT_PENDING']);
+const ACTIVE_CHECKOUT_TARGET_STATUSES = new Set(['PAYMENT_PENDING', 'PENDING_PAYMENT']);
 
 function createBoundedBackoffTracker({
   maxPolls = CHECKOUT_FALLBACK_MAX_POLLS,
@@ -160,6 +160,9 @@ function invalidatePaymentRelatedQueries(queryClient, data) {
   queryClient.invalidateQueries({ queryKey: ['deposits'] });
   queryClient.invalidateQueries({ queryKey: ['bookings'] });
   queryClient.invalidateQueries({ queryKey: ['service-orders'] });
+  queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+  queryClient.invalidateQueries({ queryKey: ['marketplace'] });
+  queryClient.invalidateQueries({ queryKey: ['college-store'] });
   queryClient.invalidateQueries({ queryKey: ['admin-transactions'] });
   queryClient.invalidateQueries({ queryKey: ['admin-analytics'] });
 
@@ -178,6 +181,14 @@ function invalidatePaymentRelatedQueries(queryClient, data) {
     queryClient.invalidateQueries({ queryKey: ['service-order-detail', String(orderId)] });
   }
 
+  const purchaseOrderId =
+    data?.data?.purchaseOrder?.id ||
+    data?.data?.payment?.purchaseOrderId?.id ||
+    data?.data?.payment?.purchaseOrderId;
+  if (purchaseOrderId) {
+    queryClient.invalidateQueries({ queryKey: ['purchase-orders', 'detail', String(purchaseOrderId)] });
+  }
+
   if (data?.data?.payment?.id) {
     queryClient.invalidateQueries({ queryKey: ['payment-detail', data.data.payment.id] });
     queryClient.invalidateQueries({ queryKey: ['payment-refunds', data.data.payment.id] });
@@ -193,6 +204,24 @@ export function useInitiateCheckoutMutation() {
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
       queryClient.invalidateQueries({ queryKey: ['booking-detail', variables.bookingId] });
+      if (data?.data?.payment?.id) {
+        queryClient.invalidateQueries({ queryKey: ['payment-detail', data.data.payment.id] });
+      }
+    },
+  });
+}
+
+export function useInitiatePurchaseCheckoutMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ purchaseOrderId, paymentMethod, idempotencyKey }) =>
+      paymentApi.initiatePurchaseCheckout(purchaseOrderId, { paymentMethod, idempotencyKey }),
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+      queryClient.invalidateQueries({
+        queryKey: ['purchase-orders', 'detail', variables.purchaseOrderId],
+      });
       if (data?.data?.payment?.id) {
         queryClient.invalidateQueries({ queryKey: ['payment-detail', data.data.payment.id] });
       }

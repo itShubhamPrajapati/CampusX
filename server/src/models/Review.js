@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const { Schema } = mongoose;
 
-export const REVIEW_TARGET_TYPES = ['RENTAL_BOOKING', 'SERVICE_ORDER'];
+export const REVIEW_TARGET_TYPES = ['RENTAL_BOOKING', 'SERVICE_ORDER', 'PURCHASE_ORDER'];
 
 const reviewSchema = new Schema(
   {
@@ -34,6 +34,11 @@ const reviewSchema = new Schema(
     serviceOrderId: {
       type: Schema.Types.ObjectId,
       ref: 'ServiceOrder',
+      default: null,
+    },
+    purchaseOrderId: {
+      type: Schema.Types.ObjectId,
+      ref: 'PurchaseOrder',
       default: null,
     },
     rating: {
@@ -88,12 +93,16 @@ reviewSchema.pre('validate', function validateReviewTargets() {
   }
 
   if (this.targetType === 'RENTAL_BOOKING') {
-    if (!this.bookingId || this.serviceOrderId) {
-      throw new Error('RENTAL_BOOKING review requires bookingId and must omit serviceOrderId.');
+    if (!this.bookingId || this.serviceOrderId || this.purchaseOrderId) {
+      throw new Error('RENTAL_BOOKING review requires bookingId and must omit serviceOrderId/purchaseOrderId.');
     }
   } else if (this.targetType === 'SERVICE_ORDER') {
-    if (!this.serviceOrderId || this.bookingId) {
-      throw new Error('SERVICE_ORDER review requires serviceOrderId and must omit bookingId.');
+    if (!this.serviceOrderId || this.bookingId || this.purchaseOrderId) {
+      throw new Error('SERVICE_ORDER review requires serviceOrderId and must omit bookingId/purchaseOrderId.');
+    }
+  } else if (this.targetType === 'PURCHASE_ORDER') {
+    if (!this.purchaseOrderId || this.bookingId || this.serviceOrderId) {
+      throw new Error('PURCHASE_ORDER review requires purchaseOrderId and must omit bookingId/serviceOrderId.');
     }
   }
 });
@@ -116,6 +125,15 @@ reviewSchema.index(
     unique: true,
     partialFilterExpression: {
       serviceOrderId: { $type: 'objectId' },
+    },
+  }
+);
+reviewSchema.index(
+  { purchaseOrderId: 1, reviewerId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      purchaseOrderId: { $type: 'objectId' },
     },
   }
 );
@@ -155,6 +173,9 @@ export function sanitizeReview(doc, { includeModeration = false } = {}) {
     serviceOrderId: obj.serviceOrderId?._id
       ? obj.serviceOrderId._id.toString()
       : obj.serviceOrderId?.toString() || null,
+    purchaseOrderId: obj.purchaseOrderId?._id
+      ? obj.purchaseOrderId._id.toString()
+      : obj.purchaseOrderId?.toString() || null,
     rating: obj.rating,
     comment: obj.comment || '',
     editedAt: obj.editedAt ?? null,

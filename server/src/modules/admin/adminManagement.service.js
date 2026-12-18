@@ -2,6 +2,7 @@ import { Booking, sanitizeBooking } from '../../models/Booking.js';
 import { DepositHold, sanitizeDepositHold } from '../../models/DepositHold.js';
 import { Dispute } from '../../models/Dispute.js';
 import { Payment, sanitizePayment } from '../../models/Payment.js';
+import { PurchaseOrder, sanitizePurchaseOrder } from '../../models/PurchaseOrder.js';
 import { RefreshSession } from '../../models/RefreshSession.js';
 import { RentalItem, sanitizeRentalItem } from '../../models/RentalItem.js';
 import { Report } from '../../models/Report.js';
@@ -15,6 +16,8 @@ import {
 import { ApiError } from '../../utils/ApiError.js';
 import { localDateToUtcMidnight } from '../../utils/dateHelpers.js';
 import { buildBlockingHoldFilter } from '../bookings/availability.service.js';
+import { createAndEmitNotification } from '../notifications/notification.service.js';
+import { NOTIFICATION_TYPE } from '../notifications/notificationTypes.js';
 import { recordAuditLog } from './adminAudit.service.js';
 import { applyScopeMatch, resolveAdminCollegeScope } from './adminScope.js';
 
@@ -234,6 +237,15 @@ export async function listAdminRentals(adminUser, query) {
   if (query.status && query.status !== 'ALL') {
     filter.status = query.status;
   }
+  if (query.listingType && query.listingType !== 'ALL') {
+    filter.listingType = query.listingType;
+  }
+  if (query.sellerType && query.sellerType !== 'ALL') {
+    filter.sellerType = query.sellerType;
+  }
+  if (query.moderationStatus && query.moderationStatus !== 'ALL') {
+    filter.moderationStatus = query.moderationStatus;
+  }
   if (query.search) {
     const rx = new RegExp(escapeRegex(query.search), 'i');
     filter.$or = [{ title: rx }, { brand: rx }, { pickupLocation: rx }];
@@ -325,6 +337,84 @@ export async function moderateAdminRentalStatus(adminUser, listingId, { status, 
   return sanitizeRentalItem(item);
 }
 
+export async function moderateAdminMarketplaceApproval(
+  adminUser,
+  listingId,
+  { moderationStatus, reason = '' }
+) {
+  const scope = resolveAdminCollegeScope(adminUser);
+  const item = await RentalItem.findById(listingId);
+  if (!item) {
+    throw new ApiError(404, 'Marketplace listing not found.', 'RENTAL_NOT_FOUND');
+  }
+
+  if (!scope.isGlobal && String(item.collegeId) !== scope.collegeIdStr) {
+    throw new ApiError(
+      403,
+      'You can only moderate listings within your assigned college.',
+      'CROSS_COLLEGE_ADMIN_FORBIDDEN'
+    );
+  }
+
+  if (item.status === 'ARCHIVED') {
+    throw new ApiError(409, 'Archived listings cannot be modified.', 'ARCHIVED_LISTING_IMMUTABLE');
+  }
+
+  if (moderationStatus === 'APPROVED' && (!item.images || item.images.length < 1)) {
+    throw new ApiError(
+      409,
+      'Cannot approve a listing that has no uploaded product images.',
+      'LISTING_IMAGES_REQUIRED'
+    );
+  }
+
+  const prevModeration = item.moderationStatus;
+  item.moderationStatus = moderationStatus;
+  item.moderationReason = moderationStatus === 'APPROVED' ? '' : reason.trim();
+  item.moderatedById = adminUser.id;
+  item.moderatedAt = new Date();
+  item.status = moderationStatus === 'APPROVED' ? 'ACTIVE' : 'PAUSED';
+  await item.save();
+
+  await recordAuditLog({
+    actorUser: adminUser,
+    action: `LISTING_MODERATION_${moderationStatus}`,
+    targetType: 'RENTAL_ITEM',
+    targetId: item._id,
+    collegeId: item.collegeId,
+    reason: reason.trim() || `Moderation updated to ${moderationStatus}`,
+    metadata: {
+      title: item.title,
+      previousModerationStatus: prevModeration,
+      nextModerationStatus: moderationStatus,
+    },
+  });
+
+  if (item.sellerType === 'STUDENT' && item.ownerId) {
+    await createAndEmitNotification({
+      recipientId: item.ownerId,
+      collegeId: item.collegeId,
+      actorId: adminUser.id,
+      type: NOTIFICATION_TYPE.LISTING_MODERATION_UPDATED,
+      title:
+        moderationStatus === 'APPROVED'
+          ? 'Your listing is live on CampusX'
+          : `Listing ${moderationStatus.toLowerCase()}`,
+      message:
+        moderationStatus === 'APPROVED'
+          ? `"${item.title}" was approved and is now visible to verified campus peers.`
+          : `"${item.title}" was marked ${moderationStatus}: ${item.moderationReason}`,
+      entityType: 'LISTING',
+      entityId: item._id,
+      idempotencyKey: `listing_mod:${item._id.toString()}:${moderationStatus}:${Date.now()}`,
+    }).catch(() => {});
+  }
+
+  await item.populate('ownerId', 'fullName department academicYear');
+  await item.populate('collegeId', 'name storeName');
+  return sanitizeRentalItem(item);
+}
+
 export async function listAdminServices(adminUser, query) {
   const scope = resolveAdminCollegeScope(adminUser, query.collegeId);
   let filter = applyScopeMatch({}, scope);
@@ -334,6 +424,15 @@ export async function listAdminServices(adminUser, query) {
   }
   if (query.status && query.status !== 'ALL') {
     filter.status = query.status;
+  }
+  if (query.listingType && query.listingType !== 'ALL') {
+    filter.listingType = query.listingType;
+  }
+  if (query.sellerType && query.sellerType !== 'ALL') {
+    filter.sellerType = query.sellerType;
+  }
+  if (query.moderationStatus && query.moderationStatus !== 'ALL') {
+    filter.moderationStatus = query.moderationStatus;
   }
   if (query.search) {
     const rx = new RegExp(escapeRegex(query.search), 'i');
@@ -512,6 +611,42 @@ export async function listAdminTransactions(adminUser, query) {
       readOnly: true,
       disclaimer: 'CAMPUSX DEMO PAYMENT SYSTEM — Oversight view is strictly read-only.',
       items: docs.map(sanitizeServiceOrder),
+      scope: { isGlobal: scope.isGlobal, collegeId: scope.collegeIdStr },
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / query.limit)),
+      },
+    };
+  }
+
+  if (query.tab === 'purchaseOrders') {
+    if (query.status && query.status !== 'ALL') {
+      delete filter.status;
+      filter.orderStatus = query.status;
+    }
+    if (query.search) {
+      const rx = new RegExp(escapeRegex(query.search), 'i');
+      filter.$or = [{ orderNumber: rx }, { 'items.title': rx }];
+    }
+    const [docs, total] = await Promise.all([
+      PurchaseOrder.find(filter)
+        .populate('buyerId', 'fullName department')
+        .populate('sellerId', 'fullName department')
+        .populate('collegeId', 'name storeName')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(query.limit),
+      PurchaseOrder.countDocuments(filter),
+    ]);
+
+    return {
+      tab: 'purchaseOrders',
+      readOnly: true,
+      disclaimer:
+        'Test Mode / Simulated reporting only. Purchase order totals reflect simulated checkout volume.',
+      items: docs.map(sanitizePurchaseOrder),
       scope: { isGlobal: scope.isGlobal, collegeId: scope.collegeIdStr },
       pagination: {
         page: query.page,

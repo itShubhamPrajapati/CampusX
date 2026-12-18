@@ -26,6 +26,21 @@ function hashRawToken(rawToken) {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
+function canActAsHandoverOwner(actorUser, booking) {
+  if (booking?.sellerType === 'COLLEGE') {
+    if (actorUser.role === 'SUPER_ADMIN') return true;
+    if (actorUser.role === 'ADMIN') {
+      return (
+        Boolean(actorUser.collegeId) &&
+        Boolean(booking.collegeId) &&
+        String(actorUser.collegeId) === String(booking.collegeId?._id || booking.collegeId)
+      );
+    }
+    return false;
+  }
+  return String(booking?.ownerId) === String(actorUser.id);
+}
+
 function generateRawHandoverToken() {
   return crypto.randomBytes(32).toString('base64url');
 }
@@ -110,15 +125,19 @@ async function resolveShortManualToken({ actorUser, code, bookingId, expectedTyp
       );
     }
 
-    const expectedUserId =
-      expectedType === 'PICKUP' ? booking.renterId.toString() : booking.ownerId.toString();
-    if (expectedUserId !== actorUser.id) {
+    if (expectedType === 'PICKUP') {
+      if (booking.renterId.toString() !== actorUser.id) {
+        throw new ApiError(
+          403,
+          'Only the renter of this booking can confirm pickup.',
+          'NOT_EXPECTED_RENTER'
+        );
+      }
+    } else if (!canActAsHandoverOwner(actorUser, booking)) {
       throw new ApiError(
         403,
-        expectedType === 'PICKUP'
-          ? 'Only the renter of this booking can confirm pickup.'
-          : 'Only the item owner can confirm item return.',
-        expectedType === 'PICKUP' ? 'NOT_EXPECTED_RENTER' : 'NOT_EXPECTED_OWNER'
+        'Only the item owner can confirm item return.',
+        'NOT_EXPECTED_OWNER'
       );
     }
 
@@ -192,7 +211,7 @@ async function resolveShortManualToken({ actorUser, code, bookingId, expectedTyp
     const candidateHash = computeManualCodeHash({
       bookingId: booking._id,
       type: expectedType,
-      expectedConsumerId: actorUser.id,
+      expectedConsumerId: tokenDoc.expectedConsumerId,
       collegeId: booking.collegeId,
       compactCode,
     });
@@ -369,7 +388,7 @@ export async function generatePickupToken({ ownerUser, bookingId }) {
       throw new ApiError(404, 'Booking not found.', 'BOOKING_NOT_FOUND');
     }
 
-    if (booking.ownerId.toString() !== ownerUser.id) {
+    if (!canActAsHandoverOwner(ownerUser, booking)) {
       throw new ApiError(
         403,
         'Only the listing owner can generate a pickup QR code.',
@@ -377,7 +396,10 @@ export async function generatePickupToken({ ownerUser, bookingId }) {
       );
     }
 
-    if (!booking.collegeId || String(booking.collegeId) !== String(ownerUser.collegeId || '')) {
+    if (
+      ownerUser.role !== 'SUPER_ADMIN' &&
+      (!booking.collegeId || String(booking.collegeId) !== String(ownerUser.collegeId || ''))
+    ) {
       throw new ApiError(403, 'Booking belongs to a different campus.', 'CROSS_COLLEGE_ACCESS');
     }
 
@@ -891,7 +913,10 @@ export async function consumeReturnToken({ ownerUser, code, bookingId = undefine
       );
     }
 
-    if (!tokenDoc.collegeId || String(tokenDoc.collegeId) !== String(ownerUser.collegeId || '')) {
+    if (
+      ownerUser.role !== 'SUPER_ADMIN' &&
+      (!tokenDoc.collegeId || String(tokenDoc.collegeId) !== String(ownerUser.collegeId || ''))
+    ) {
       throw new ApiError(
         403,
         'You are not authorized to confirm handovers for bookings outside your college.',
@@ -900,11 +925,19 @@ export async function consumeReturnToken({ ownerUser, code, bookingId = undefine
     }
 
     if (tokenDoc.expectedConsumerId.toString() !== ownerUser.id) {
-      throw new ApiError(
-        403,
-        'Only the item owner can confirm item return using this handover code.',
-        'NOT_EXPECTED_OWNER'
-      );
+      // Allow college store admin verification when booking belongs to their college store
+      const collegeStoreBooking = await Booking.findById(tokenDoc.bookingId).session(session);
+      if (
+        !collegeStoreBooking ||
+        collegeStoreBooking.sellerType !== 'COLLEGE' ||
+        !canActAsHandoverOwner(ownerUser, collegeStoreBooking)
+      ) {
+        throw new ApiError(
+          403,
+          'Only the item owner can confirm item return using this handover code.',
+          'NOT_EXPECTED_OWNER'
+        );
+      }
     }
 
     if (tokenDoc.status === 'CONSUMED') {
