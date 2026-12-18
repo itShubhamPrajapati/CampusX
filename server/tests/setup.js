@@ -2,6 +2,11 @@ process.env.NODE_ENV = 'test';
 process.env.APP_ENV = 'development';
 process.env.CLIENT_URL = 'http://localhost:5173';
 process.env.MONGODB_URI = '';
+process.env.STUDENT_AUTH_PROVIDER = 'legacy';
+process.env.FIREBASE_PROJECT_ID = '';
+process.env.FIREBASE_CLIENT_EMAIL = '';
+process.env.FIREBASE_PRIVATE_KEY = '';
+process.env.FIREBASE_AUTH_EMULATOR_HOST = '';
 process.env.JWT_ACCESS_SECRET =
   process.env.JWT_ACCESS_SECRET || 'test_campusx_jwt_access_key_9f8e7d6c5b4a32109876';
 process.env.OTP_PEPPER =
