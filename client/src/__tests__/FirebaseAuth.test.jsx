@@ -16,22 +16,26 @@ vi.mock('../services/healthService.js', () => ({
   fetchApiReadiness: vi.fn().mockResolvedValue({ ready: true, statusCode: 200, payload: {} }),
 }));
 
-vi.mock('../config/firebase.js', () => ({
-  isFirebaseClientConfigured: vi.fn(() => true),
-  subscribeFirebaseAuthState: vi.fn((cb) => {
-    cb(null);
-    return () => {};
-  }),
-  subscribeFirebaseIdToken: vi.fn(() => () => {}),
-  firebaseCreateAccount: vi.fn(),
-  firebaseSendVerificationEmail: vi.fn(),
-  firebaseSignIn: vi.fn(),
-  firebaseSendPasswordReset: vi.fn(),
-  firebaseReloadUser: vi.fn(),
-  firebaseGetFreshIdToken: vi.fn(),
-  firebaseSignOut: vi.fn().mockResolvedValue(undefined),
-  firebaseDeleteCurrentUser: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('../config/firebase.js', async () => {
+  const actual = await vi.importActual('../config/firebase.js');
+  return {
+    isFirebaseClientConfigured: vi.fn(() => true),
+    formatFirebaseAuthError: actual.formatFirebaseAuthError,
+    subscribeFirebaseAuthState: vi.fn((cb) => {
+      cb(null);
+      return () => {};
+    }),
+    subscribeFirebaseIdToken: vi.fn(() => () => {}),
+    firebaseCreateAccount: vi.fn(),
+    firebaseSendVerificationEmail: vi.fn(),
+    firebaseSignIn: vi.fn(),
+    firebaseSendPasswordReset: vi.fn(),
+    firebaseReloadUser: vi.fn(),
+    firebaseGetFreshIdToken: vi.fn(),
+    firebaseSignOut: vi.fn().mockResolvedValue(undefined),
+    firebaseDeleteCurrentUser: vi.fn().mockResolvedValue(undefined),
+  };
+});
 
 vi.mock('../features/auth/authApi.js', () => ({
   authApi: {
@@ -250,5 +254,119 @@ describe('CampusX Firebase Auth Frontend Migration Flows (Phases 1-4)', () => {
         screen.getByText(/If an account exists for this email, password reset instructions have been sent\./i)
       ).toBeInTheDocument();
     });
+  });
+
+  it('never shows Verification email sent on register failure and exposes actionable Firebase error codes without leaving orphan accounts', async () => {
+    const errorCases = [
+      { code: 'auth/quota-exceeded', pattern: /auth\/quota-exceeded/i },
+      { code: 'auth/unauthorized-continue-uri', pattern: /auth\/unauthorized-continue-uri/i },
+      { code: 'auth/network-request-failed', pattern: /auth\/network-request-failed/i },
+    ];
+
+    for (const errCase of errorCases) {
+      vi.clearAllMocks();
+      firebaseConfig.isFirebaseClientConfigured.mockReturnValue(true);
+      firebaseConfig.subscribeFirebaseAuthState.mockImplementation((cb) => {
+        cb(null);
+        return () => {};
+      });
+      authApi.refresh.mockRejectedValue(new Error('No admin session'));
+      authApi.getPublicColleges.mockResolvedValue({
+        success: true,
+        data: {
+          colleges: [{ id: 'col-1', name: 'CampusX College', emailDomains: ['campusx.ac.in'] }],
+          allowManualCollegeVerification: true,
+        },
+      });
+      privacyApi.getCurrentNotice.mockResolvedValue({
+        success: true,
+        data: { notice: { version: '1.0.0' } },
+      });
+
+      const fakeFbUser = { uid: 'fb-stu-err', email: 'err@campusx.ac.in', emailVerified: false };
+      firebaseConfig.firebaseCreateAccount.mockResolvedValue({ user: fakeFbUser });
+      firebaseConfig.firebaseSendVerificationEmail.mockRejectedValue(
+        firebaseConfig.formatFirebaseAuthError({ code: errCase.code })
+      );
+
+      const view = renderAppRoute('/register');
+      fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Rohan Das' } });
+      fireEvent.change(screen.getByLabelText(/College Email/i), {
+        target: { value: 'rohan@campusx.ac.in' },
+      });
+      fireEvent.change(screen.getByLabelText(/^Password/i), {
+        target: { value: 'StrongPass123' },
+      });
+      fireEvent.change(screen.getByLabelText(/Confirm Password/i), {
+        target: { value: 'StrongPass123' },
+      });
+
+      const checkboxes = screen.getAllByRole('checkbox');
+      fireEvent.click(checkboxes[0]);
+      fireEvent.click(checkboxes[1]);
+      fireEvent.click(checkboxes[2]);
+      fireEvent.click(screen.getByRole('button', { name: /Create Student Account/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(errCase.pattern);
+      });
+      expect(firebaseConfig.firebaseDeleteCurrentUser).toHaveBeenCalledWith(fakeFbUser);
+      expect(authApi.firebaseRegister).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Verification email sent/i)).not.toBeInTheDocument();
+      view.unmount();
+      cleanup();
+    }
+  });
+
+  it('VerifyEmail only shows sent banner after actual Firebase delivery, enforces resend cooldown, and hides sent banner on resend errors', async () => {
+    const view = renderAppRoute('/verify-email');
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Verify Your College Email/i })).toBeInTheDocument();
+    });
+
+    // Direct entry without verificationEmailSent state must NOT falsely claim Verification email sent
+    expect(screen.queryByText(/Verification email sent/i)).not.toBeInTheDocument();
+
+    // 1. Resend fails with quota error -> shows code and keeps sent banner hidden
+    firebaseConfig.firebaseSendVerificationEmail.mockRejectedValueOnce(
+      firebaseConfig.formatFirebaseAuthError({ code: 'auth/quota-exceeded' })
+    );
+    const resendBtn = screen.getByRole('button', { name: /Resend Verification Link/i });
+    expect(resendBtn).toBeEnabled();
+    fireEvent.click(resendBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/auth\/quota-exceeded/i);
+    });
+    expect(screen.queryByText(/Verification email sent/i)).not.toBeInTheDocument();
+
+    // 2. Resend succeeds -> calls Firebase directly, displays sent banner, and activates 60s cooldown
+    firebaseConfig.firebaseSendVerificationEmail.mockResolvedValueOnce(undefined);
+    fireEvent.click(screen.getByRole('button', { name: /Resend Verification Link/i }));
+
+    await waitFor(() => {
+      expect(firebaseConfig.firebaseSendVerificationEmail).toHaveBeenCalledTimes(2);
+      expect(screen.getByText(/Verification email sent/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Resend Verification Link \(60s\)/i })).toBeDisabled();
+    });
+    view.unmount();
+
+    // 3. Forgot Password surfaces quota/unauthorized-continue-uri errors instead of claiming reset instructions were sent
+    authApi.forgotPassword.mockResolvedValueOnce({ success: true });
+    firebaseConfig.firebaseSendPasswordReset.mockRejectedValueOnce(
+      firebaseConfig.formatFirebaseAuthError({ code: 'auth/unauthorized-continue-uri' })
+    );
+    renderAppRoute('/forgot-password');
+    fireEvent.change(screen.getByLabelText(/Registered College Email/i), {
+      target: { value: 'student@campusx.ac.in' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Send Reset Link/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/auth\/unauthorized-continue-uri/i);
+    });
+    expect(
+      screen.queryByText(/If an account exists for this email, password reset instructions have been sent\./i)
+    ).not.toBeInTheDocument();
   });
 });

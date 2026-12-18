@@ -65,13 +65,19 @@ export function Register() {
           platformUpdatesEmail: Boolean(values.optionalPlatformUpdates),
         },
       });
-      toast.success('Account created! Open the verification link sent to your college email.');
+      const emailSent = Boolean(response?.data?.verificationEmailSent);
+      toast.success(
+        emailSent
+          ? 'Account created! Open the verification link sent to your college email.'
+          : 'Account created! Request a verification link on the next screen.'
+      );
       navigate('/verify-email', {
         state: {
           email:
             response?.data?.user?.email || values.email.trim().toLowerCase(),
           manualCollegeVerification: Boolean(response?.data?.manualCollegeVerification),
           linkPendingVerification: Boolean(response?.data?.linkPendingVerification),
+          verificationEmailSent: emailSent,
         },
       });
     } catch (error) {

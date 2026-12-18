@@ -10,6 +10,7 @@ import { FormField } from '../components/ui/FormField.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import {
   firebaseSendPasswordReset,
+  formatFirebaseAuthError,
   isFirebaseClientConfigured,
 } from '../config/firebase.js';
 import { authApi } from '../features/auth/authApi.js';
@@ -38,15 +39,16 @@ export function ForgotPassword() {
           await firebaseSendPasswordReset(normalizedEmail);
         } catch (fbErr) {
           const fbCode = fbErr?.code || '';
-          if (fbCode === 'auth/too-many-requests') {
-            setServerError('Too many reset requests. Please wait a few minutes before retrying.');
-            return;
-          }
-          if (fbCode === 'auth/network-request-failed') {
-            setServerError('Network error while contacting authentication service. Please try again.');
-            return;
-          }
           // Ignore auth/user-not-found to uphold email enumeration protection & preserve legacy Admin path
+          if (fbCode !== 'auth/user-not-found') {
+            setServerError(
+              formatFirebaseAuthError(
+                fbErr,
+                'Unable to send password reset email via Firebase Authentication.'
+              ).message
+            );
+            return;
+          }
         }
       }
       setSubmitted(true);
