@@ -53,6 +53,11 @@
 | `COOKIE_SECURE` | `true` | No | Required for cross-origin cookies |
 | `COOKIE_SAME_SITE` | `none` | No | Required across separate Render subdomains |
 | `JWT_ACCESS_SECRET` | `<fresh-random-64-hex-chars>` | Yes | Freshly rotated for staging |
+| `STUDENT_AUTH_PROVIDER` | `firebase` | No | Routes students to Firebase Auth; Admins remain on CampusX JWT |
+| `FIREBASE_PROJECT_ID` | `<staging-firebase-project-id>` | No | Dedicated staging Firebase project only |
+| `FIREBASE_CLIENT_EMAIL` | `<firebase-adminsdk-svc@project.iam.gserviceaccount.com>` | Yes | Service account email |
+| `FIREBASE_PRIVATE_KEY` | `<-----BEGIN PRIVATE KEY-----...>` | Yes | Escaped newlines (`\n`) supported |
+| `FIREBASE_CHECK_REVOKED` | `true` | No | Rejects revoked student Firebase tokens |
 | `OTP_PEPPER` | `<fresh-random-64-hex-chars>` | Yes | Freshly rotated for staging |
 | `MFA_ENCRYPTION_KEY` | `<fresh-random-64-hex-chars>` | Yes | Dedicated TOTP secret key |
 | `PAYMENT_PROVIDER` | `razorpay` | No | Test Mode checkout |
@@ -87,6 +92,10 @@
 | `NODE_VERSION` | `22.24.0` | Matches backend runtime |
 | `VITE_API_BASE_URL` | `https://<campusx-staging-api-url>.onrender.com/api/v1` | Dedicated staging backend API URL |
 | `VITE_SOCKET_URL` | `https://<campusx-staging-api-url>.onrender.com` | Dedicated staging WebSocket host |
+| `VITE_FIREBASE_API_KEY` | `<staging-firebase-web-api-key>` | Public Firebase Web App config |
+| `VITE_FIREBASE_AUTH_DOMAIN` | `<staging-firebase-project>.firebaseapp.com` | Must list staging Render origin in Authorized Domains |
+| `VITE_FIREBASE_PROJECT_ID` | `<staging-firebase-project-id>` | Matches backend `FIREBASE_PROJECT_ID` |
+| `VITE_FIREBASE_APP_ID` | `<staging-firebase-app-id>` | Public Firebase Web App ID |
 
 *(Never expose backend secrets or Razorpay secrets in any `VITE_*` variable.)*
 
@@ -141,10 +150,19 @@ Confirm zero secret reuse from local dev or live academic demo services.
 1. Use a dedicated Cloudinary staging environment or restricted API key/folder (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`).
 2. Confirm `uploader.destroy(...)` succeeds during a staging rental/service image delete and test erasure cleanup (`VendorDeletionTask` for `vendorKey: 'cloudinary'` transitions to `COMPLETED`).
 
-### 4.5 Verified SMTP Relay & Monitored DPO Mailbox
-1. Configure an isolated staging SMTP account (`MAIL_MODE=smtp`, verified `MAIL_FROM` domain with SPF/DKIM).
+### 4.5 Transactional Email (Resend) & Monitored DPO Mailbox
+1. Configure `EMAIL_PROVIDER=resend`, verified `EMAIL_FROM` domain (SPF/DKIM/DMARC), and `RESEND_API_KEY` for Admin notifications/resets and DPDP notices (student verification links & student password resets are delivered by Firebase Authentication).
 2. Configure `DPDP_DPO_EMAIL` to a **monitored staging/governance email inbox** (not `privacy@campusx.local`) and `DPDP_DPO_NAME`.
-3. Verify `/privacy` renders the updated DPO contact, signup OTP delivery succeeds, and test grievance notifications route cleanly.
+
+### 4.7 Firebase Staging Smoke Test Runbook (Manual Verification Required)
+1. Provision a **separate staging Firebase project** with Email/Password enabled, passwordless Email Link Sign-In disabled, and **Email Enumeration Protection enabled**.
+2. Add the staging Render frontend domain to Firebase **Authorized Domains**.
+3. Register a genuinely new test student on `/register` with mandatory DPDP consent + 18+ confirmation.
+4. Confirm Firebase sends the verification link to the student's inbox, open the link, and click **Refresh Verification Status** on `/verify-email` to confirm MongoDB `emailVerifiedAt` updates.
+5. Complete Student ID submission on `/verification-pending` and approve as Admin (signing in via CampusX Admin JWT + TOTP MFA).
+6. Sign out and sign back in as the verified Student; confirm Socket.IO connects cleanly and `/admin` routes remain blocked (`403`).
+7. Request Forgot Password on `/forgot-password`, open Firebase's reset link, change the password, and sign in with the new password.
+8. Inspect Render backend logs and confirm zero Firebase private keys, raw ID tokens, reset OOB codes, or full student emails appear.
 
 ### 4.6 Razorpay TEST MODE Webhook Registration
 1. Open **Razorpay Dashboard -> Switch to TEST MODE -> Developers -> Webhooks -> + Add New Webhook**.

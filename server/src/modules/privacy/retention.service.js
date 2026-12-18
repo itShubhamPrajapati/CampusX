@@ -22,6 +22,10 @@ import { ServiceProviderProfile } from '../../models/ServiceProviderProfile.js';
 import { User } from '../../models/User.js';
 import { VendorDeletionTask } from '../../models/VendorDeletionTask.js';
 import { storageService } from '../../services/storage/storage.service.js';
+import {
+  deleteFirebaseUser,
+  revokeFirebaseUserTokens,
+} from '../../config/firebaseAdmin.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { NOTIFICATION_TYPE } from '../notifications/notificationTypes.js';
 import { ensureDefaultPrivacySeed } from './privacySeed.service.js';
@@ -301,6 +305,36 @@ export async function executeUserAccountErasure({
 
   const assetStats = await deleteUserListingAssetsWithTracking({ userId, requestId });
 
+  if (user.firebaseUid) {
+    const firebaseTask = await VendorDeletionTask.create({
+      vendorKey: 'firebase_auth',
+      requestId,
+      userId,
+      resourceType: 'AUTH_IDENTITY',
+      externalReferenceId: `uid:${String(user._id)}`,
+      status: 'PENDING',
+      attemptedAt: now,
+    });
+    assetStats.vendorTasksCreatedCount += 1;
+    try {
+      await revokeFirebaseUserTokens(user.firebaseUid);
+      await deleteFirebaseUser(user.firebaseUid);
+      firebaseTask.status = 'COMPLETED';
+      firebaseTask.completedAt = new Date();
+      firebaseTask.resultNote = 'Firebase Authentication identity revoked and deleted.';
+    } catch (err) {
+      if (err?.code === 'auth/user-not-found') {
+        firebaseTask.status = 'COMPLETED';
+        firebaseTask.completedAt = new Date();
+        firebaseTask.resultNote = 'Firebase Authentication identity already removed (idempotent).';
+      } else {
+        firebaseTask.status = 'FAILED';
+        firebaseTask.resultNote = (err?.message || 'Firebase identity deletion failed').slice(0, 450);
+      }
+    }
+    await firebaseTask.save();
+  }
+
   // Delete ephemeral auth tokens & revoke refresh sessions
   await Promise.all([
     EmailOTP.deleteMany({ userId }),
@@ -355,6 +389,7 @@ export async function executeUserAccountErasure({
   user.academicYear = null;
   user.profileImage = null;
   user.accountStatus = 'SUSPENDED';
+  user.firebaseUid = undefined;
   user.passwordHash = crypto.randomBytes(32).toString('hex');
   user.mfa = {
     enabled: false,

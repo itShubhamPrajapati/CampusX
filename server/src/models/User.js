@@ -36,9 +36,21 @@ const userSchema = new mongoose.Schema(
       unique: true,
       match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address'],
     },
+    firebaseUid: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+    authProvider: {
+      type: String,
+      enum: ['legacy', 'firebase'],
+      default: 'legacy',
+    },
     passwordHash: {
       type: String,
-      required: true,
+      required: function () {
+        return this.authProvider !== 'firebase';
+      },
       select: false,
     },
     collegeId: {
@@ -221,6 +233,7 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index({ firebaseUid: 1 }, { unique: true, sparse: true });
 userSchema.index(
   { collegeId: 1, studentId: 1 },
   {
@@ -266,6 +279,8 @@ export function sanitizeUser(userDoc) {
     academicYear: obj.academicYear ?? null,
     profileImage: obj.profileImage ?? null,
     role: obj.role,
+    authProvider: obj.authProvider || 'legacy',
+    hasFirebaseIdentity: Boolean(obj.firebaseUid),
     emailVerifiedAt: obj.emailVerifiedAt ?? null,
     isEmailVerified: Boolean(obj.emailVerifiedAt),
     verificationStatus: obj.verificationStatus,

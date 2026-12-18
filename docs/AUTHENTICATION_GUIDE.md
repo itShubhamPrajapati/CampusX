@@ -1,30 +1,19 @@
 # CampusX – Authentication & Verification Guide
 
-This guide documents the Phase 2 authentication, college domain validation, email OTP verification, student ID approval, and session management system.
+This guide documents the CampusX dual authentication architecture:
+- **Student accounts (`STUDENT`):** Firebase Authentication (Email/Password + email verification links + Firebase password-reset links), backed by MongoDB Atlas as the sole authority for `collegeId`, `role`, `verificationStatus`, `accountStatus`, and DPDP consent state.
+- **Administrator accounts (`ADMIN` / `SUPER_ADMIN`):** CampusX JWT + HttpOnly rotating `RefreshSession` + AES-256-GCM TOTP MFA + Resend transactional email (`PasswordResetToken`).
 
 ---
 
-## 1. Registration Flow
+## 1. Student Registration & Verification Link Flow (`STUDENT`)
 
-1. Student visits `/register` and submits `fullName`, `email`, `password`, `confirmPassword`, and `termsAccepted`.
-2. Backend (`POST /api/v1/auth/register`) normalizes the email (`trim().toLowerCase()`), validates password strength (10–128 chars, letter + number), and checks the email domain against `College` records with `status: 'ACTIVE'`.
-3. If no active college matches:
-   - When `ALLOW_MANUAL_COLLEGE_VERIFICATION=true`, registration succeeds with `collegeId: null` and `manualCollegeVerification: true` (still requires admin approval).
-   - When `ALLOW_MANUAL_COLLEGE_VERIFICATION=false`, registration is rejected with `400 UNAPPROVED_COLLEGE_DOMAIN`.
-4. New accounts always receive `role: 'STUDENT'`, `emailVerifiedAt: null`, `verificationStatus: 'NOT_SUBMITTED'`, and `accountStatus: 'ACTIVE'`. Public `ADMIN` / `SUPER_ADMIN` registration is never permitted.
-
----
-
-## 2. Email OTP Verification Flow
-
-1. Upon registration, the server generates a cryptographically random 6-digit numeric OTP, hashes it with HMAC-SHA256 (`OTP_PEPPER`), and stores it in `EmailOTP` with a 5-minute expiry (`OTP_TTL_MINUTES`).
-2. Delivery runs via `server/src/services/mail/mail.service.js`:
-   - `MAIL_MODE=console` (allowed **only** in `development` / `test`): prints the `[DEVELOPMENT ONLY]` verification code to the backend terminal. Never exposed in API JSON responses.
-   - `MAIL_MODE=smtp` (required in `production`): sends email through Nodemailer using configured SMTP credentials.
-3. Student submits the OTP to `POST /api/v1/auth/verify-email`:
-   - Enforces expiry (5 min), maximum attempts (`OTP_MAX_ATTEMPTS=5`), and atomic consumption (`consumedAt`) to block concurrent replay.
-   - Sets `user.emailVerifiedAt` on success.
-4. `POST /api/v1/auth/resend-verification` enforces a 60-second cooldown (`OTP_RESEND_COOLDOWN_SECONDS`), invalidates older unconsumed codes, and returns a generic response to avoid account enumeration.
+1. Student visits `/register` and submits `fullName`, `email`, `password`, `confirmPassword`, `termsAccepted`, `coreNoticeAccepted`, and `declaredAdult` (`DPDP_ALLOW_UNDER_18_REGISTRATION=false` blocks under-18 registration).
+2. Client creates the Firebase Email/Password account (`createUserWithEmailAndPassword`), sends a Firebase verification link (`sendEmailVerification`), and calls `POST /api/v1/auth/firebase/register` with the verified Firebase ID token.
+3. Server middleware (`authenticateFirebaseIdentity`) verifies the Firebase RS256 ID token via Firebase Admin SDK (`firebaseAdmin.js`) and ignores/rejects any client-supplied `role`, `collegeId`, `emailVerified`, or `firebaseUid`.
+4. Backend matches the normalized email domain against active `College` records (or sets `collegeId: null` when `ALLOW_MANUAL_COLLEGE_VERIFICATION=true`).
+5. **Existing Legacy Student Linking:** If an eligible existing `STUDENT` profile matches the normalized email without a `firebaseUid`, linking happens **only** once Firebase confirms `email_verified === true`, preserving `_id`, `collegeId`, listings, bookings, verification history, and DPDP consents. Suspended, anonymized, or `ADMIN`/`SUPER_ADMIN` accounts cannot be linked via public signup.
+6. On `/verify-email`, the student checks their inbox, opens the verification link, and clicks **Refresh Verification Status** (`reload()` + `getIdToken(true)` + `GET /api/v1/auth/me` or `/auth/firebase/register`), which syncs `emailVerifiedAt` strictly from Firebase Admin's verified token claim before routing to `/verification-pending`.
 
 ---
 
@@ -90,14 +79,14 @@ npm run seed:demo
 
 ## 7. Forgot & Reset Password
 
-1. `POST /api/v1/auth/forgot-password` generates a single-use opaque token (15-minute expiry), stores only its SHA-256 hash in `PasswordResetToken`, emails a link to `/reset-password?token=...`, and always returns a generic `200` message.
-2. `POST /api/v1/auth/reset-password` atomically consumes the token, hashes the new password, and revokes **all** active `RefreshSession` records for that user.
+- **Students (`STUDENT`):** `ForgotPassword.jsx` calls Firebase `sendPasswordResetEmail` (with Email Enumeration Protection enabled) and `POST /api/v1/auth/forgot-password` skips token generation for students so `PasswordResetToken` and `passwordHash` are never created or altered. Reset links route through Firebase's hosted secure reset handler and invalidate old Firebase sessions.
+- **Administrators (`ADMIN` / `SUPER_ADMIN`):** Continue using CampusX's `PasswordResetToken` (15-minute expiry, Resend HTTPS delivery) and `/reset-password?token=...`, which revokes all active `RefreshSession` records on completion.
 
 ---
 
-## 8. Environment Variables (`server/.env`)
+## 8. Environment Variables
 
-See [server/.env.example](../server/.env.example) for the complete template. In `NODE_ENV=production`, startup validation rejects weak/missing `JWT_ACCESS_SECRET` or `OTP_PEPPER`, rejects `MAIL_MODE=console`, requires `COOKIE_SECURE=true`, and requires full SMTP credentials.
+See [server/.env.example](../server/.env.example) and [client/.env.example](../client/.env.example). Hosted `staging` and `production` environments require `STUDENT_AUTH_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_CHECK_REVOKED=true`, `EMAIL_PROVIDER=resend` (`RESEND_API_KEY` + `EMAIL_FROM`), `JWT_ACCESS_SECRET`, `OTP_PEPPER`, and `COOKIE_SECURE=true`, and forbid `FIREBASE_AUTH_EMULATOR_HOST` and console email delivery.
 
 ---
 

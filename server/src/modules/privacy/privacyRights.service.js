@@ -150,7 +150,10 @@ export async function buildUserPersonalDataExport(userId) {
   return {
     exportedAt: new Date().toISOString(),
     statutoryBasis: 'India DPDP Act 2023 Section 11 — Right to Access Information about Personal Data',
-    profile: sanitizeUser(userDoc),
+    profile: {
+      ...sanitizeUser(userDoc),
+      firebaseUid: userDoc.firebaseUid || null,
+    },
     noticeVersion: consentBundle.notice?.version || '1.0.0',
     consents: consentBundle.consents.map((c) => ({
       purposeKey: c.purposeKey,

@@ -1,7 +1,10 @@
 import jwt from 'jsonwebtoken';
 import { AUTH_CONFIG, assertAuthSecretsConfigured } from '../../config/auth.js';
 import { env } from '../../config/env.js';
+import { deleteFirebaseUser } from '../../config/firebaseAdmin.js';
+import { getEffectiveStudentAuthProvider } from '../../middleware/authenticate.js';
 import { AuditLog } from '../../models/AuditLog.js';
+import { ConsentRecord } from '../../models/ConsentRecord.js';
 import { EmailOTP } from '../../models/EmailOTP.js';
 import { PasswordResetToken } from '../../models/PasswordResetToken.js';
 import { RefreshSession } from '../../models/RefreshSession.js';
@@ -95,7 +98,16 @@ export async function registerStudent({
   noticeVersion,
   declaredAdult,
   optionalConsents,
+  requestId = null,
 }) {
+  if (getEffectiveStudentAuthProvider() === 'firebase') {
+    throw new ApiError(
+      409,
+      'Student registration now uses Firebase Authentication with verification links.',
+      'FIREBASE_REGISTRATION_REQUIRED'
+    );
+  }
+
   const settings = await getEffectivePlatformSettings();
   if (!settings.registrationEnabled) {
     throw new ApiError(
@@ -216,11 +228,15 @@ export async function registerStudent({
       to: user.email,
       fullName: user.fullName,
       otp,
+      requestId,
     });
   } catch {
-    // Clean up newly created user and OTP so failed mail delivery never leaves an orphaned record.
-    await EmailOTP.deleteOne({ _id: otpRecord._id });
-    await User.deleteOne({ _id: user._id });
+    // Clean up newly created user, consent records, and OTP so failed mail delivery never leaves orphaned state.
+    await Promise.all([
+      EmailOTP.deleteOne({ _id: otpRecord._id }),
+      ConsentRecord.deleteMany({ userId: user._id }),
+      User.deleteOne({ _id: user._id }),
+    ]);
     throw new ApiError(
       502,
       'Unable to send verification email right now. Please try registering again.',
@@ -240,6 +256,14 @@ export async function registerStudent({
 }
 
 export async function verifyStudentEmail({ email, otp }) {
+  if (getEffectiveStudentAuthProvider() === 'firebase') {
+    throw new ApiError(
+      409,
+      '6-digit OTP verification is disabled. Please click the verification link in your college email.',
+      'FIREBASE_VERIFICATION_REQUIRED'
+    );
+  }
+
   const normalizedEmail = email.trim().toLowerCase();
   const user = await User.findOne({ email: normalizedEmail }).populate('collegeId', 'name status');
 
@@ -350,7 +374,15 @@ export async function verifyStudentEmail({ email, otp }) {
   };
 }
 
-export async function resendVerificationOtp({ email }) {
+export async function resendVerificationOtp({ email, requestId = null }) {
+  if (getEffectiveStudentAuthProvider() === 'firebase') {
+    throw new ApiError(
+      409,
+      '6-digit OTP verification is disabled. Request a new Firebase verification link from the verification screen.',
+      'FIREBASE_VERIFICATION_REQUIRED'
+    );
+  }
+
   const normalizedEmail = email.trim().toLowerCase();
   const user = await User.findOne({ email: normalizedEmail });
 
@@ -385,6 +417,7 @@ export async function resendVerificationOtp({ email }) {
       to: user.email,
       fullName: user.fullName,
       otp,
+      requestId,
     });
   } catch {
     await EmailOTP.deleteOne({ _id: otpRecord._id });
@@ -418,6 +451,10 @@ export async function loginUser({ email, password }) {
     throw new ApiError(401, 'Invalid email or password.', 'INVALID_CREDENTIALS');
   }
 
+  if (user.privacyPreferences?.deletionStatus === 'ANONYMIZED') {
+    throw new ApiError(403, 'This account has been erased and anonymized.', 'ACCOUNT_ERASED');
+  }
+
   if (user.accountStatus === 'SUSPENDED') {
     await recordAuthAuditEvent({
       actor: user,
@@ -428,6 +465,17 @@ export async function loginUser({ email, password }) {
       403,
       'Your account has been suspended. Please contact an administrator.',
       'ACCOUNT_SUSPENDED'
+    );
+  }
+
+  if (
+    user.role === 'STUDENT' &&
+    (user.authProvider === 'firebase' || getEffectiveStudentAuthProvider() === 'firebase')
+  ) {
+    throw new ApiError(
+      409,
+      'Student accounts now sign in via Firebase Authentication. If you are a returning student, reset your password or re-register with your college email and verify the link to migrate cleanly.',
+      'STUDENT_FIREBASE_MIGRATION_REQUIRED'
     );
   }
 
@@ -594,11 +642,23 @@ export async function getCurrentAuthenticatedUser(userId) {
   return sanitizeUser(user);
 }
 
-export async function requestPasswordReset({ email }) {
+export async function requestPasswordReset({ email, requestId = null }) {
   const normalizedEmail = email.trim().toLowerCase();
   const user = await User.findOne({ email: normalizedEmail });
 
-  if (!user || user.accountStatus === 'SUSPENDED') {
+  if (
+    !user ||
+    user.accountStatus === 'SUSPENDED' ||
+    user.privacyPreferences?.deletionStatus === 'ANONYMIZED'
+  ) {
+    return { requested: true };
+  }
+
+  if (
+    user.role === 'STUDENT' &&
+    (user.authProvider === 'firebase' || getEffectiveStudentAuthProvider() === 'firebase')
+  ) {
+    // Firebase Student accounts use Firebase Authentication's password-reset flow only.
     return { requested: true };
   }
 
@@ -625,6 +685,7 @@ export async function requestPasswordReset({ email }) {
       to: user.email,
       fullName: user.fullName,
       resetUrl,
+      requestId,
     });
   } catch {
     await PasswordResetToken.deleteOne({ _id: resetRecord._id });
@@ -663,6 +724,16 @@ export async function resetPasswordWithToken({ token, password }) {
   const user = await User.findById(resetRecord.userId);
   if (!user) {
     throw new ApiError(404, 'Account not found.', 'USER_NOT_FOUND');
+  }
+  if (
+    user.role === 'STUDENT' &&
+    (user.authProvider === 'firebase' || getEffectiveStudentAuthProvider() === 'firebase')
+  ) {
+    throw new ApiError(
+      403,
+      'Student password resets must be completed using the Firebase password reset link.',
+      'FIREBASE_PASSWORD_RESET_REQUIRED'
+    );
   }
   if (user.accountStatus === 'SUSPENDED') {
     throw new ApiError(
@@ -1004,4 +1075,305 @@ export async function regenerateAdminRecoveryCodes(adminUserId, { password, code
   });
 
   return { recoveryCodes: plainCodes };
+}
+
+export async function registerOrLinkFirebaseStudent({
+  firebaseIdentity,
+  fullName,
+  coreNoticeAccepted,
+  noticeVersion,
+  declaredAdult,
+  optionalConsents,
+}) {
+  if (!firebaseIdentity?.uid || !firebaseIdentity?.email) {
+    throw new ApiError(401, 'Verified Firebase identity is required.', 'INVALID_FIREBASE_TOKEN');
+  }
+
+  const uid = String(firebaseIdentity.uid).trim();
+  const normalizedEmail = String(firebaseIdentity.email).trim().toLowerCase();
+  const firebaseEmailVerified = Boolean(firebaseIdentity.email_verified);
+  const now = new Date();
+
+  const existingByUid = await User.findOne({ firebaseUid: uid }).populate('collegeId', 'name status');
+  if (existingByUid) {
+    if (existingByUid.email !== normalizedEmail) {
+      throw new ApiError(
+        409,
+        'Firebase identity is already bound to a different CampusX email.',
+        'FIREBASE_UID_CONFLICT'
+      );
+    }
+    if (existingByUid.privacyPreferences?.deletionStatus === 'ANONYMIZED') {
+      throw new ApiError(403, 'This account has been erased and anonymized.', 'ACCOUNT_ERASED');
+    }
+    if (existingByUid.accountStatus === 'SUSPENDED') {
+      throw new ApiError(403, 'This account is suspended. Contact an administrator.', 'ACCOUNT_SUSPENDED');
+    }
+    if (existingByUid.role !== 'STUDENT') {
+      throw new ApiError(
+        409,
+        'Administrator accounts cannot be registered or linked via student Firebase signup.',
+        'ACCOUNT_LINKING_FORBIDDEN'
+      );
+    }
+
+    if (firebaseEmailVerified && !existingByUid.emailVerifiedAt) {
+      await User.updateOne(
+        { _id: existingByUid._id, emailVerifiedAt: null },
+        { $set: { emailVerifiedAt: now } }
+      );
+      existingByUid.emailVerifiedAt = now;
+    }
+
+    return {
+      user: sanitizeUser(existingByUid),
+      linked: false,
+      alreadyRegistered: true,
+      linkPendingVerification: false,
+      requiresEmailVerification: !existingByUid.emailVerifiedAt,
+      manualCollegeVerification: !existingByUid.collegeId,
+    };
+  }
+
+  const existingByEmail = await User.findOne({ email: normalizedEmail }).populate('collegeId', 'name status');
+  if (existingByEmail) {
+    if (existingByEmail.privacyPreferences?.deletionStatus === 'ANONYMIZED') {
+      throw new ApiError(403, 'This account has been erased and anonymized.', 'ACCOUNT_ERASED');
+    }
+    if (existingByEmail.accountStatus === 'SUSPENDED') {
+      throw new ApiError(403, 'This account is suspended. Contact an administrator.', 'ACCOUNT_SUSPENDED');
+    }
+    if (existingByEmail.role !== 'STUDENT') {
+      throw new ApiError(
+        409,
+        'This email belongs to a restricted account and cannot be linked via public student signup.',
+        'ACCOUNT_LINKING_FORBIDDEN'
+      );
+    }
+    if (existingByEmail.firebaseUid && existingByEmail.firebaseUid !== uid) {
+      throw new ApiError(
+        409,
+        'This student profile is already linked to a different Firebase identity.',
+        'FIREBASE_UID_CONFLICT'
+      );
+    }
+
+    if (!firebaseEmailVerified) {
+      return {
+        user: null,
+        linked: false,
+        alreadyRegistered: false,
+        linkPendingVerification: true,
+        requiresEmailVerification: true,
+        manualCollegeVerification: !existingByEmail.collegeId,
+      };
+    }
+
+    const updateSet = {
+      firebaseUid: uid,
+      authProvider: 'firebase',
+    };
+    if (!existingByEmail.emailVerifiedAt) {
+      updateSet.emailVerifiedAt = now;
+    }
+
+    const linkedDoc = await User.findOneAndUpdate(
+      {
+        _id: existingByEmail._id,
+        role: 'STUDENT',
+        accountStatus: 'ACTIVE',
+        $or: [{ firebaseUid: { $exists: false } }, { firebaseUid: null }, { firebaseUid: uid }],
+      },
+      { $set: updateSet },
+      { new: true }
+    ).populate('collegeId', 'name status');
+
+    if (!linkedDoc) {
+      throw new ApiError(
+        409,
+        'Unable to link this student account safely due to a concurrent state conflict.',
+        'FIREBASE_LINK_CONFLICT'
+      );
+    }
+
+    await recordAuthAuditEvent({
+      actor: linkedDoc,
+      action: 'AUTH_FIREBASE_ACCOUNT_LINKED',
+      reason: 'Verified Firebase email matched eligible existing legacy STUDENT profile',
+    });
+
+    return {
+      user: sanitizeUser(linkedDoc),
+      linked: true,
+      alreadyRegistered: false,
+      linkPendingVerification: false,
+      requiresEmailVerification: false,
+      manualCollegeVerification: !linkedDoc.collegeId,
+    };
+  }
+
+  // Genuinely new Firebase student onboarding: fail safely and clean up newly created Firebase identity on rejection.
+  const failWithFirebaseCleanup = async (apiError) => {
+    await deleteFirebaseUser(uid).catch(() => {});
+    throw apiError;
+  };
+
+  const settings = await getEffectivePlatformSettings();
+  if (!settings.registrationEnabled) {
+    return failWithFirebaseCleanup(
+      new ApiError(
+        403,
+        'New student registrations are temporarily paused by platform administrators.',
+        'REGISTRATION_DISABLED'
+      )
+    );
+  }
+
+  const trimmedName = String(fullName || firebaseIdentity.name || '').trim();
+  if (trimmedName.length < 2) {
+    return failWithFirebaseCleanup(
+      new ApiError(422, 'Full name (minimum 2 characters) is required.', 'VALIDATION_ERROR')
+    );
+  }
+
+  const requireSignupPrivacy =
+    env.NODE_ENV === 'test' && process.env.DPDP_REQUIRE_SIGNUP_PRIVACY !== undefined
+      ? process.env.DPDP_REQUIRE_SIGNUP_PRIVACY === 'true'
+      : env.DPDP_REQUIRE_SIGNUP_PRIVACY;
+
+  if (coreNoticeAccepted === false || (requireSignupPrivacy && coreNoticeAccepted !== true)) {
+    return failWithFirebaseCleanup(
+      new ApiError(
+        422,
+        'Please review and acknowledge the CampusX Privacy Notice for essential account processing before registering.',
+        'MISSING_REQUIRED_CONSENT'
+      )
+    );
+  }
+
+  if (requireSignupPrivacy && typeof declaredAdult !== 'boolean') {
+    return failWithFirebaseCleanup(
+      new ApiError(
+        422,
+        'Please confirm your age eligibility declaration (18+ or under-18 status) before registering.',
+        'AGE_DECLARATION_REQUIRED'
+      )
+    );
+  }
+
+  if (declaredAdult === false && !env.DPDP_ALLOW_UNDER_18_REGISTRATION) {
+    return failWithFirebaseCleanup(
+      new ApiError(
+        403,
+        'Registration for individuals under 18 is currently disabled pending India DPDP Rules 2025 Section 9 / Rules 10-11 verifiable parental consent review.',
+        'UNDER_18_REGISTRATION_DISABLED'
+      )
+    );
+  }
+
+  const matchedCollege = await findActiveCollegeByEmail(normalizedEmail);
+  if (!matchedCollege && !isManualCollegeVerificationEnabled()) {
+    return failWithFirebaseCleanup(
+      new ApiError(
+        400,
+        'This email domain is not on the approved college allowlist.',
+        'UNAPPROVED_COLLEGE_DOMAIN'
+      )
+    );
+  }
+
+  let createdUser;
+  try {
+    createdUser = await User.create({
+      fullName: trimmedName,
+      email: normalizedEmail,
+      firebaseUid: uid,
+      authProvider: 'firebase',
+      collegeId: matchedCollege?._id ?? null,
+      role: 'STUDENT',
+      emailVerifiedAt: firebaseEmailVerified ? now : null,
+      verificationStatus: 'NOT_SUBMITTED',
+      accountStatus: 'ACTIVE',
+      ...(declaredAdult === true
+        ? {
+            ageDeclaration: {
+              declaredAdult: true,
+              declaredAt: now,
+              ageVerificationStatus: 'SELF_DECLARED_ADULT',
+            },
+          }
+        : declaredAdult === false
+          ? {
+              ageDeclaration: {
+                declaredAdult: false,
+                declaredAt: now,
+                ageVerificationStatus: 'CHILD_PENDING_PARENTAL_CONSENT',
+              },
+            }
+          : {}),
+    });
+  } catch (err) {
+    await deleteFirebaseUser(uid).catch(() => {});
+    if (err?.code === 11000) {
+      throw new ApiError(
+        409,
+        'Unable to complete registration with this email or identity.',
+        'EMAIL_ALREADY_EXISTS'
+      );
+    }
+    throw err;
+  }
+
+  if (coreNoticeAccepted === true) {
+    try {
+      const signupChoices = [
+        { purposeKey: DPDP_PURPOSE_KEYS.CORE_ACCOUNT, granted: true },
+        { purposeKey: DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS, granted: true },
+        { purposeKey: DPDP_PURPOSE_KEYS.PEER_CHAT_AND_NOTIFICATIONS, granted: true },
+        {
+          purposeKey: DPDP_PURPOSE_KEYS.PUBLIC_REPUTATION_PROFILE,
+          granted: Boolean(optionalConsents?.publicReputationProfile),
+        },
+        {
+          purposeKey: DPDP_PURPOSE_KEYS.PLATFORM_UPDATES_EMAIL,
+          granted: Boolean(optionalConsents?.platformUpdatesEmail),
+        },
+      ];
+      await recordConsentChoices({
+        user: {
+          id: createdUser._id.toString(),
+          role: createdUser.role,
+          collegeId: createdUser.collegeId,
+        },
+        choices: signupChoices,
+        noticeVersion: noticeVersion || null,
+        collectionMethod: 'SIGNUP_NOTICE',
+        reason: 'Explicit purpose-specific consent choices during Firebase student registration',
+      });
+    } catch (err) {
+      await ConsentRecord.deleteMany({ userId: createdUser._id }).catch(() => {});
+      await User.deleteOne({ _id: createdUser._id }).catch(() => {});
+      await deleteFirebaseUser(uid).catch(() => {});
+      throw err;
+    }
+  }
+
+  await recordAuthAuditEvent({
+    actor: createdUser,
+    action: 'AUTH_FIREBASE_REGISTERED',
+    reason: 'New student account registered via Firebase Authentication',
+  });
+
+  if (matchedCollege) {
+    await createdUser.populate('collegeId', 'name status');
+  }
+
+  return {
+    user: sanitizeUser(createdUser),
+    linked: false,
+    alreadyRegistered: false,
+    linkPendingVerification: false,
+    requiresEmailVerification: !firebaseEmailVerified,
+    manualCollegeVerification: !matchedCollege,
+  };
 }

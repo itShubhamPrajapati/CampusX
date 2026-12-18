@@ -8,6 +8,10 @@ import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
 import { Input } from '../components/ui/Input.jsx';
+import {
+  firebaseSendPasswordReset,
+  isFirebaseClientConfigured,
+} from '../config/firebase.js';
 import { authApi } from '../features/auth/authApi.js';
 import { forgotPasswordSchema } from '../features/auth/authSchemas.js';
 
@@ -26,8 +30,25 @@ export function ForgotPassword() {
 
   async function onSubmit(values) {
     setServerError('');
+    const normalizedEmail = values.email.trim().toLowerCase();
     try {
-      await authApi.forgotPassword(values);
+      await authApi.forgotPassword({ email: normalizedEmail });
+      if (isFirebaseClientConfigured()) {
+        try {
+          await firebaseSendPasswordReset(normalizedEmail);
+        } catch (fbErr) {
+          const fbCode = fbErr?.code || '';
+          if (fbCode === 'auth/too-many-requests') {
+            setServerError('Too many reset requests. Please wait a few minutes before retrying.');
+            return;
+          }
+          if (fbCode === 'auth/network-request-failed') {
+            setServerError('Network error while contacting authentication service. Please try again.');
+            return;
+          }
+          // Ignore auth/user-not-found to uphold email enumeration protection & preserve legacy Admin path
+        }
+      }
       setSubmitted(true);
     } catch (error) {
       setServerError(error.message || 'Unable to process password reset request.');
@@ -54,8 +75,7 @@ export function ForgotPassword() {
             <div className="flex items-start gap-3 rounded-lg border border-success/25 bg-success-container p-4 text-sm text-on-success-container">
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               <p>
-                If an active CampusX account matches that email, password reset instructions have
-                been sent.
+                If an account exists for this email, password reset instructions have been sent.
               </p>
             </div>
             <Button as={Link} to="/login" variant="outline" className="w-full">

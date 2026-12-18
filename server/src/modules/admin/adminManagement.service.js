@@ -8,6 +8,10 @@ import { Report } from '../../models/Report.js';
 import { Service, sanitizeService } from '../../models/Service.js';
 import { ServiceOrder, sanitizeServiceOrder } from '../../models/ServiceOrder.js';
 import { User } from '../../models/User.js';
+import {
+  revokeFirebaseUserTokens,
+  setFirebaseUserDisabled,
+} from '../../config/firebaseAdmin.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { localDateToUtcMidnight } from '../../utils/dateHelpers.js';
 import { buildBlockingHoldFilter } from '../bookings/availability.service.js';
@@ -191,6 +195,16 @@ export async function updateAdminUserAccountStatus(adminUser, targetUserId, { ac
       { userId: target._id, revokedAt: null },
       { $set: { revokedAt: new Date() } }
     );
+    if (target.firebaseUid) {
+      await setFirebaseUserDisabled(target.firebaseUid, true).catch(() => {});
+      await revokeFirebaseUserTokens(target.firebaseUid).catch(() => {});
+    }
+  } else if (
+    accountStatus === 'ACTIVE' &&
+    target.firebaseUid &&
+    target.privacyPreferences?.deletionStatus !== 'ANONYMIZED'
+  ) {
+    await setFirebaseUserDisabled(target.firebaseUid, false).catch(() => {});
   }
 
   await recordAuditLog({

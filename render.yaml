@@ -20,6 +20,16 @@ services:
         sync: false
       - key: CLIENT_URL
         sync: false
+      - key: STUDENT_AUTH_PROVIDER
+        value: firebase
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: FIREBASE_CHECK_REVOKED
+        value: 'true'
       - key: JWT_ACCESS_SECRET
         sync: false
       - key: JWT_ACCESS_EXPIRES_IN
@@ -34,18 +44,14 @@ services:
         value: 'true'
       - key: COOKIE_SAME_SITE
         value: none
-      - key: MAIL_MODE
-        value: smtp
-      - key: MAIL_FROM
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: EMAIL_FROM
         sync: false
-      - key: SMTP_HOST
+      - key: RESEND_API_KEY
         sync: false
-      - key: SMTP_PORT
-        sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
-        sync: false
+      - key: EMAIL_REQUEST_TIMEOUT_MS
+        value: '10000'
       - key: IMAGE_STORAGE_PROVIDER
         value: cloudinary
       - key: CLOUDINARY_CLOUD_NAME
@@ -143,4 +149,12 @@ services:
       - key: VITE_API_BASE_URL
         sync: false
       - key: VITE_SOCKET_URL
+        sync: false
+      - key: VITE_FIREBASE_API_KEY
+        sync: false
+      - key: VITE_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: VITE_FIREBASE_PROJECT_ID
+        sync: false
+      - key: VITE_FIREBASE_APP_ID
         sync: false

@@ -65,11 +65,13 @@ export function Register() {
           platformUpdatesEmail: Boolean(values.optionalPlatformUpdates),
         },
       });
-      toast.success('Account created! Enter the 6-digit OTP sent to your email.');
+      toast.success('Account created! Open the verification link sent to your college email.');
       navigate('/verify-email', {
         state: {
-          email: response?.data?.user?.email || values.email.trim().toLowerCase(),
+          email:
+            response?.data?.user?.email || values.email.trim().toLowerCase(),
           manualCollegeVerification: Boolean(response?.data?.manualCollegeVerification),
+          linkPendingVerification: Boolean(response?.data?.linkPendingVerification),
         },
       });
     } catch (error) {
@@ -82,7 +84,7 @@ export function Register() {
 
   const onboardingSteps = [
     { title: 'Account Details', description: 'College email, full name & password', active: true },
-    { title: 'Email OTP Verification', description: '6-digit code sent to your college inbox' },
+    { title: 'Email Verification Link', description: 'Verify via link sent to your college inbox' },
     { title: 'Student ID Approval', description: 'Department, year & campus review' },
   ];
 
@@ -121,7 +123,7 @@ export function Register() {
 
         {activeColleges.length === 0 && manualAllowed && (
           <div className="mt-4 rounded-lg border border-outline bg-background p-3 text-xs text-secondary-text">
-            Manual college verification is enabled—you will verify your email via OTP and then
+            Manual college verification is enabled—you will verify your college email link and then
             submit your Student ID for administrator approval.
           </div>
         )}
@@ -224,9 +226,10 @@ export function Register() {
               </Link>
             </div>
             <p className="leading-relaxed">
-              CampusX collects your full name, college email, password hash, and (after email OTP)
-              student roll ID &amp; academic details to verify campus eligibility and support
-              rentals, service orders, virtual deposits, and safety moderation.
+              CampusX uses Firebase Authentication for student email/password credentials and email
+              verification links, and collects your full name, college email, and (after email
+              verification) student roll ID &amp; academic details to verify campus eligibility and
+              support rentals, service orders, virtual deposits, and safety moderation.
             </p>
 
             <label className="flex items-start gap-2.5">

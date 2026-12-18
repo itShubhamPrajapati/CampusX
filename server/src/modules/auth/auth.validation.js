@@ -85,6 +85,24 @@ export const disableMfaSchema = z.object({
   code: z.string().trim().min(6, 'Enter a 6-digit authenticator code or recovery code').max(32),
 });
 
+export const firebaseRegisterSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Full name must be at least 2 characters')
+    .max(100, 'Full name must not exceed 100 characters')
+    .optional(),
+  coreNoticeAccepted: z.boolean().optional(),
+  noticeVersion: z.string().trim().min(1).max(40).optional(),
+  declaredAdult: z.boolean().optional(),
+  optionalConsents: z
+    .object({
+      publicReputationProfile: z.boolean().optional().default(false),
+      platformUpdatesEmail: z.boolean().optional().default(false),
+    })
+    .optional(),
+});
+
 export const verifyMfaLoginSchema = z.object({
   mfaChallengeToken: z.string().trim().min(20, 'Missing MFA challenge token'),
   code: z.string().trim().min(6, 'Enter a 6-digit authenticator code or recovery code').max(32),

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate } from '../../middleware/authenticate.js';
+import { authenticate, authenticateFirebaseIdentity } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { requireTrustedOrigin, noStoreCache } from '../../middleware/csrfOrigin.js';
 import {
@@ -11,11 +11,13 @@ import {
   registerLimiter,
 } from '../../middleware/authRateLimiter.js';
 import { validateBody } from '../../middleware/validate.js';
+import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import * as authController from './auth.controller.js';
 import {
   confirmMfaEnrollmentSchema,
   disableMfaSchema,
+  firebaseRegisterSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
@@ -25,6 +27,35 @@ import {
   verifyMfaLoginSchema,
 } from './auth.validation.js';
 
+const FORBIDDEN_IDENTITY_BODY_FIELDS = [
+  'role',
+  'collegeId',
+  'emailVerified',
+  'isEmailVerified',
+  'emailVerifiedAt',
+  'firebaseUid',
+  'authProvider',
+  'verificationStatus',
+  'accountStatus',
+];
+
+function rejectForgedIdentityFields(req, _res, next) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const attempted = FORBIDDEN_IDENTITY_BODY_FIELDS.filter((field) =>
+    Object.prototype.hasOwnProperty.call(body, field)
+  );
+  if (attempted.length > 0) {
+    return next(
+      new ApiError(
+        403,
+        `Client payloads cannot supply protected identity fields (${attempted.join(', ')}).`,
+        'FORBIDDEN_IDENTITY_FIELD'
+      )
+    );
+  }
+  return next();
+}
+
 const router = Router();
 router.use(noStoreCache);
 
@@ -33,6 +64,15 @@ router.post(
   registerLimiter,
   validateBody(registerSchema),
   asyncHandler(authController.register)
+);
+
+router.post(
+  '/firebase/register',
+  registerLimiter,
+  authenticateFirebaseIdentity,
+  rejectForgedIdentityFields,
+  validateBody(firebaseRegisterSchema),
+  asyncHandler(authController.firebaseRegister)
 );
 
 router.post(
