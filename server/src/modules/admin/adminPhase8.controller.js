@@ -87,6 +87,18 @@ export async function moderateRentalStatus(req, res) {
   });
 }
 
+export async function moderateRentalApproval(req, res) {
+  const listing = await managementService.moderateAdminMarketplaceApproval(
+    req.user,
+    req.params.id,
+    req.validatedBody || req.body
+  );
+  return sendSuccess(res, {
+    message: `Listing moderation updated to ${listing.moderationStatus}.`,
+    data: { listing },
+  });
+}
+
 export async function listServices(req, res) {
   const data = await managementService.listAdminServices(req.user, req.validatedQuery || req.query);
   return sendSuccess(res, { message: 'Service catalog retrieved successfully.', data });

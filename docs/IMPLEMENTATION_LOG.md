@@ -512,3 +512,15 @@
 - `npm.cmd run test:client` → **46/46 tests passed** across **11 files** (`App.test.jsx`: 5, `Rentals.test.jsx`: 5, `Bookings.test.jsx`: 4, `Phase5.test.jsx`: 3, `Phase6.test.jsx`: 5, `Phase7.test.jsx`: 4, `Phase8.test.jsx`: 4, `Phase9.test.jsx`: 3, `Phase11.test.jsx`: 8, `AdminCollegeScope.test.jsx`: 1, `StitchUI.test.jsx`: 4).
 - `npm.cmd run lint` → **0 errors, 0 warnings** (`client/` and `server/` ESLint).
 - `npm.cmd run build` → Vite production build completed in `10.51s` (`dist/assets/index-C18kKo-i.js`: `303.34 kB`, `dist/assets/charts-CiEITwCx.js`: `498.44 kB`, zero chunk warnings).
+
+---
+
+## CampusX Hybrid E-Commerce Marketplace Transformation
+
+- **Status:** Completed on `feature/campusx-hybrid-ecommerce-marketplace`
+- **Date:** 2026-12-18
+- **Objective:** Extend CampusX into a single-college hybrid e-commerce marketplace ("Rent. Buy. Sell. Share. Earn. Connect.") supporting student second-hand sales, Official College Store brand-new sales & rentals, atomic stock reservation, Razorpay Test Mode & Mock purchase payments/refunds, moderation queue, chat, reviews, DPDP protections, and responsive monochrome UI.
+- **Highlights:**
+  1. Added `PurchaseOrder`, extended `RentalItem`, `Booking`, `Payment`, `Refund`, `Review`, `Conversation`, `College`, `PlatformSetting`, `AuditLog`, and notification types cleanly without dropping or `syncIndexes()`-rebuilding production indexes.
+  2. Implemented `server/src/modules/marketplace/`, `purchaseOrders/`, and `collegeStore/`, plus payment/webhook/refund/expiry, booking/handover, chat/review, admin moderation/analytics, and DPDP export/erasure updates.
+  3. Added `/buy`, `/rent`, `/college-store`, `/products/:id`, `/sell`, `/dashboard/marketplace`, `/dashboard/purchase-orders/:id`, `/dashboard/purchase-orders/:id/checkout`, and `/admin/college-store` in React/Tailwind using existing monochrome Swiss design tokens and Razorpay Test Mode safety banners.

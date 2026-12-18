@@ -14,6 +14,8 @@ export async function getEffectivePlatformSettings({ collegeId = null } = {}) {
     rentalsEnabled: globalDoc ? globalDoc.rentalsEnabled !== false : true,
     servicesEnabled: globalDoc ? globalDoc.servicesEnabled !== false : true,
     registrationEnabled: globalDoc ? globalDoc.registrationEnabled !== false : true,
+    marketplaceSalesEnabled: globalDoc ? globalDoc.marketplaceSalesEnabled !== false : true,
+    collegeStoreEnabled: globalDoc ? globalDoc.collegeStoreEnabled !== false : true,
     globalAnnouncementText: globalDoc?.announcementText || '',
     globalMaintenanceBannerText: globalDoc?.maintenanceBannerText || '',
     collegeAnnouncementText: collegeDoc?.announcementText || '',
@@ -43,6 +45,8 @@ export async function getAdminPlatformSettings(adminUser, requestedCollegeId = n
           rentalsEnabled: true,
           servicesEnabled: true,
           registrationEnabled: true,
+          marketplaceSalesEnabled: true,
+          collegeStoreEnabled: true,
         },
     college: scope.collegeId
       ? collegeDoc
@@ -86,6 +90,12 @@ export async function updateAdminPlatformSettings(adminUser, payload) {
     if (payload.servicesEnabled !== undefined) updates.servicesEnabled = payload.servicesEnabled;
     if (payload.registrationEnabled !== undefined) {
       updates.registrationEnabled = payload.registrationEnabled;
+    }
+    if (payload.marketplaceSalesEnabled !== undefined) {
+      updates.marketplaceSalesEnabled = payload.marketplaceSalesEnabled;
+    }
+    if (payload.collegeStoreEnabled !== undefined) {
+      updates.collegeStoreEnabled = payload.collegeStoreEnabled;
     }
 
     const updated = await PlatformSetting.findOneAndUpdate(

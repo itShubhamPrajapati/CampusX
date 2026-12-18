@@ -42,6 +42,13 @@ export function RentalCard({ item }) {
 
           <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-secondary-text">
             <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              {item.sellerType === 'COLLEGE' && (
+                <>
+                  <Badge variant="dark" className="shrink-0">
+                    Official Store
+                  </Badge>
+                </>
+              )}
               {item.brand && (
                 <>
                   <span className="max-w-[140px] truncate font-medium text-on-surface">

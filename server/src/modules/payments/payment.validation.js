@@ -71,6 +71,7 @@ export const listPaymentsQuerySchema = z.object({
   status: z.enum([...PAYMENT_STATUSES, 'ALL']).optional().default('ALL'),
   bookingId: objectIdSchema.optional(),
   serviceOrderId: objectIdSchema.optional(),
+  purchaseOrderId: objectIdSchema.optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),
 });

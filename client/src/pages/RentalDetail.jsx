@@ -198,7 +198,22 @@ export function RentalDetail() {
             ) : null}
           </div>
 
-          {!isOwner && <BookingCalendar item={item} />}
+          {item.listingType === 'SALE' ? (
+            <div className="rounded-xl border border-outline bg-surface p-6 shadow-card">
+              <h2 className="font-display text-lg font-bold text-on-surface">
+                Purchase-Only Product
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-secondary-text">
+                This item is available for purchase rather than date-range rental. Open its hybrid
+                marketplace product page to reserve stock and check out.
+              </p>
+              <Button as={Link} to={`/products/${item.id}`} variant="primary" className="mt-4 w-full">
+                View Product &amp; Buy
+              </Button>
+            </div>
+          ) : (
+            !isOwner && <BookingCalendar item={item} />
+          )}
 
           {/* Public Owner Summary */}
           <div className="rounded-xl border border-outline bg-surface p-6">

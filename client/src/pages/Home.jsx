@@ -12,7 +12,10 @@ import {
   Search,
   Shield,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
+  Store,
+  Tag,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -75,8 +78,15 @@ export function Home() {
   function handleSearchSubmit(event) {
     event.preventDefault();
     const trimmed = searchQuery.trim();
-    const target = searchMode === 'rentals' ? '/rentals' : '/services';
-    navigate(trimmed ? `${target}?q=${encodeURIComponent(trimmed)}` : target);
+    const targetMap = {
+      buy: '/buy',
+      rentals: '/rent',
+      store: '/college-store',
+      services: '/services',
+    };
+    const target = targetMap[searchMode] || '/buy';
+    const paramKey = searchMode === 'buy' || searchMode === 'store' ? 'search' : 'q';
+    navigate(trimmed ? `${target}?${paramKey}=${encodeURIComponent(trimmed)}` : target);
   }
 
   return (
@@ -103,12 +113,12 @@ export function Home() {
                   softness={0.8}
                   trigger="loop"
                 />{' '}
-                — Rent. Share. Earn. Connect.
+                — Rent. Buy. Sell. Share. Earn. Connect.
               </h1>
 
               <p className="max-w-xl text-base leading-relaxed text-secondary-text sm:text-lg">
-                Rent useful academic gear, discover peer technical &amp; creative services, and
-                transact safely within your verified campus community.
+                Buy used peer gear, shop the Official College Store, rent lab &amp; media equipment,
+                and hire verified campus talent in one hybrid college marketplace.
               </p>
 
               {/* Stitch Interactive Split Search Bar */}
@@ -117,28 +127,25 @@ export function Home() {
                 className="min-w-0 rounded-xl border border-outline bg-surface/90 p-2.5 shadow-card backdrop-blur-md"
               >
                 <div className="mb-2 flex flex-wrap gap-1.5 border-b border-outline pb-2">
-                  <button
-                    type="button"
-                    onClick={() => setSearchMode('rentals')}
-                    className={`min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-colors duration-state-change ${
-                      searchMode === 'rentals'
-                        ? 'bg-primary text-on-primary'
-                        : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
-                    }`}
-                  >
-                    Search Rentals
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSearchMode('services')}
-                    className={`min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-colors duration-state-change ${
-                      searchMode === 'services'
-                        ? 'bg-primary text-on-primary'
-                        : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
-                    }`}
-                  >
-                    Search Micro-Services
-                  </button>
+                  {[
+                    { key: 'buy', label: 'Buy Used & New' },
+                    { key: 'rentals', label: 'Rent Gear' },
+                    { key: 'store', label: 'College Store' },
+                    { key: 'services', label: 'CampusX Skills' },
+                  ].map((modeOpt) => (
+                    <button
+                      key={modeOpt.key}
+                      type="button"
+                      onClick={() => setSearchMode(modeOpt.key)}
+                      className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold tracking-wide transition-colors duration-state-change ${
+                        searchMode === modeOpt.key
+                          ? 'bg-primary text-on-primary'
+                          : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                      }`}
+                    >
+                      {modeOpt.label}
+                    </button>
+                  ))}
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -148,9 +155,13 @@ export function Home() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={
-                        searchMode === 'rentals'
-                          ? 'Try "Scientific Calculator", "DSLR", or "Lab Coat"...'
-                          : 'Try "Presentation Design", "Python Tutoring", or "Video Edit"...'
+                        searchMode === 'buy'
+                          ? 'Try "Textbooks", "Arduino Kit", or "Hoodie"...'
+                          : searchMode === 'store'
+                            ? 'Search Official College Store stock...'
+                            : searchMode === 'rentals'
+                              ? 'Try "Scientific Calculator", "DSLR", or "Lab Coat"...'
+                              : 'Try "Presentation Design", "Python Tutoring", or "Video Edit"...'
                       }
                       aria-label="Search CampusX marketplace"
                     />
@@ -269,39 +280,39 @@ export function Home() {
               linkComponent={Link}
               items={[
                 {
-                  id: 'platform-rentals',
-                  to: '/rentals',
-                  icon: <Package aria-hidden="true" />,
+                  id: 'platform-buy',
+                  to: '/buy',
+                  icon: <ShoppingBag aria-hidden="true" />,
                   color: 'obsidian',
+                  label: 'Buy Gear',
+                },
+                {
+                  id: 'platform-rentals',
+                  to: '/rent',
+                  icon: <Package aria-hidden="true" />,
+                  color: 'charcoal',
                   label: 'Rentals',
+                },
+                {
+                  id: 'platform-store',
+                  to: '/college-store',
+                  icon: <Store aria-hidden="true" />,
+                  color: 'graphite',
+                  label: 'College Store',
+                },
+                {
+                  id: 'platform-sell',
+                  to: '/sell',
+                  icon: <Tag aria-hidden="true" />,
+                  color: 'slate',
+                  label: 'Sell Used',
                 },
                 {
                   id: 'platform-services',
                   to: '/services',
                   icon: <Briefcase aria-hidden="true" />,
-                  color: 'charcoal',
-                  label: 'Services',
-                },
-                {
-                  id: 'platform-bookings',
-                  to: '/dashboard/bookings',
-                  icon: <CalendarCheck aria-hidden="true" />,
-                  color: 'graphite',
-                  label: 'Bookings',
-                },
-                {
-                  id: 'platform-handover',
-                  to: '/dashboard/bookings',
-                  icon: <QrCode aria-hidden="true" />,
-                  color: 'slate',
-                  label: 'QR Handover',
-                },
-                {
-                  id: 'platform-deposits',
-                  to: '/dashboard/deposits',
-                  icon: <Shield aria-hidden="true" />,
                   color: 'obsidian',
-                  label: 'Deposit Ledger',
+                  label: 'Skills',
                 },
                 {
                   id: 'platform-chat',
@@ -331,6 +342,113 @@ export function Home() {
               intro
               theme="light"
             />
+          </div>
+        </PageContainer>
+      </section>
+
+      {/* Hybrid Marketplace Channels & Recommended Categories */}
+      <section className="border-b border-outline bg-background py-10 sm:py-12">
+        <PageContainer>
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-secondary-text">
+                Four Ways to Transact on Campus
+              </p>
+              <h2 className="mt-1 font-headline text-2xl font-bold text-on-surface">
+                Explore the Hybrid College Marketplace
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: 'Academic & Books', q: 'ACADEMIC' },
+                { label: 'Engineering', q: 'ENGINEERING' },
+                { label: 'Electronics', q: 'ELECTRONICS' },
+                { label: 'Laboratory', q: 'LABORATORY' },
+                { label: 'Campus Merch', q: 'MERCHANDISE' },
+              ].map((cat) => (
+                <Link
+                  key={cat.q}
+                  to={`/buy?category=${cat.q}`}
+                  className="rounded-full border border-outline bg-surface px-3 py-1 text-xs font-semibold text-on-surface transition-colors hover:border-primary hover:bg-primary hover:text-on-primary"
+                >
+                  {cat.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              to="/buy?sellerType=STUDENT"
+              className="cx-surface group flex flex-col justify-between p-5 transition-all hover:-translate-y-0.5 hover:border-primary/50"
+            >
+              <div>
+                <Badge variant="neutral">Second-Hand — Student Seller</Badge>
+                <h3 className="mt-3 font-display text-base font-bold text-on-surface">
+                  Buy Used From Peers
+                </h3>
+                <p className="mt-1 text-xs text-secondary-text">
+                  Verified pre-owned textbooks, calculators, laptops, and dorm essentials.
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-on-surface">
+                Shop Peer Deals <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </Link>
+
+            <Link
+              to="/college-store"
+              className="cx-surface group flex flex-col justify-between p-5 transition-all hover:-translate-y-0.5 hover:border-primary/50"
+            >
+              <div>
+                <Badge variant="dark">NEW — Official College Store</Badge>
+                <h3 className="mt-3 font-display text-base font-bold text-on-surface">
+                  Official College Store
+                </h3>
+                <p className="mt-1 text-xs text-secondary-text">
+                  Brand-new campus merchandise, lab coats, stationery, and authorized rental kits.
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-on-surface">
+                Visit Official Store <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </Link>
+
+            <Link
+              to="/rentals"
+              className="cx-surface group flex flex-col justify-between p-5 transition-all hover:-translate-y-0.5 hover:border-primary/50"
+            >
+              <div>
+                <Badge variant="neutral">Available for Rent</Badge>
+                <h3 className="mt-3 font-display text-base font-bold text-on-surface">
+                  Peer &amp; Store Rentals
+                </h3>
+                <p className="mt-1 text-xs text-secondary-text">
+                  Rent cameras, Arduino kits, and gear by date with QR pickup &amp; return.
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-on-surface">
+                Explore Rentals <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </Link>
+
+            <Link
+              to="/sell"
+              className="cx-surface group flex flex-col justify-between p-5 transition-all hover:-translate-y-0.5 hover:border-primary/50"
+            >
+              <div>
+                <Badge variant="neutral">Student Seller Studio</Badge>
+                <h3 className="mt-3 font-display text-base font-bold text-on-surface">
+                  Sell or Rent Your Gear
+                </h3>
+                <p className="mt-1 text-xs text-secondary-text">
+                  List your used academic equipment for sale, rent, or both in minutes.
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-on-surface">
+                Start Listing <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </Link>
           </div>
         </PageContainer>
       </section>

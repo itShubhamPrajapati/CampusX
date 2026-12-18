@@ -79,3 +79,13 @@
 | `payments` (extended Phase 9) | Unified ledger supporting `provider: 'MOCK' \| 'RAZORPAY'`, `providerEnvironment: 'MOCK' \| 'TEST'`, order/payment references, authorization/capture timestamps, failure codes, and refund aggregates | Partial unique `{ providerOrderId: 1 }` and `{ providerPaymentId: 1 }` (`$type: 'string'`); partial unique `{ bookingId: 1 }` & `{ serviceOrderId: 1 }` across paid statuses (`SUCCEEDED`, `REFUND_PENDING`, `PARTIALLY_REFUNDED`, `REFUNDED`); integer paise only |
 | `razorpaywebhookevents` | Idempotent webhook inbox recording verified `x-razorpay-event-id` deliveries (`RECEIVED`, `PROCESSED`, `IGNORED_UNHANDLED`, `FAILED`) | Unique `{ providerEventId: 1 }`; `{ eventType: 1, receivedAt: -1 }`, `{ providerOrderId: 1 }`, `{ providerPaymentId: 1 }` |
 | `refunds` | Auditable Razorpay Test Mode refund records (`DISPUTE_SETTLEMENT`, `BOOKING_CANCELLATION`, `SERVICE_ORDER_CANCELLATION`, `ADMIN_ADJUSTMENT`) | Partial unique `{ providerRefundId: 1 }` and `{ paymentId: 1, idempotencyKey: 1 }`; `{ paymentId: 1, createdAt: -1 }`, `{ collegeId: 1, status: 1, createdAt: -1 }` |
+
+---
+
+## Hybrid E-Commerce Marketplace Extensions
+
+| Collection | Purpose | Key Indexes & Invariants |
+| --- | --- | --- |
+| `rentalitems` (extended) | Unified single-college catalog supporting `sellerType` (`STUDENT` \| `COLLEGE`), `listingType` (`SALE` \| `RENT` \| `SALE_AND_RENT`), `salePricePaise`, `stockQuantity`, `availableQuantity`, `reservedQuantity`, `soldQuantity`, `moderationStatus` (`DRAFT` \| `PENDING_APPROVAL` \| `APPROVED` \| `REJECTED` \| `SUSPENDED`) | `{ collegeId: 1, listingType: 1, moderationStatus: 1, status: 1, createdAt: -1 }`; `{ collegeId: 1, sellerType: 1, status: 1, availableQuantity: 1 }`; student sales cannot use `NEW` condition; college sales require `NEW` |
+| `purchaseorders` | Immutable hybrid product order snapshots, atomic stock reservation expiry (`reservationExpiresAt`), fulfillment status (`PENDING_PAYMENT` → `CONFIRMED` → `PREPARING` → `READY_FOR_PICKUP` → `COMPLETED`, `CANCELLED` / `REFUND_PENDING` / `REFUNDED`) | Unique `orderNumber`; partial unique `{ buyerId: 1, idempotencyKey: 1 }`; `{ collegeId: 1, sellerType: 1, orderStatus: 1, createdAt: -1 }`; `{ orderStatus: 1, reservationExpiresAt: 1 }` |
+| `payments`, `refunds`, `bookings`, `reviews`, `conversations`, `colleges`, `platformsettings` | Extended with `targetType: 'PURCHASE'`, `purchaseOrderId`, `sellerType`, `storeName`/`storeDescription`, and `marketplaceSalesEnabled`/`collegeStoreEnabled` toggles | Integer paise only; partial unique `{ purchaseOrderId: 1, reviewerId: 1 }` on `reviews`; partial unique `{ purchaseOrderId: 1 }` on `conversations` |

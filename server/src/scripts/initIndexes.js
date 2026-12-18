@@ -23,6 +23,7 @@ import '../models/Payment.js';
 import '../models/PlatformSetting.js';
 import '../models/PrivacyGrievance.js';
 import '../models/PrivacyNotice.js';
+import '../models/PurchaseOrder.js';
 import '../models/RazorpayWebhookEvent.js';
 import '../models/RefreshSession.js';
 import '../models/Refund.js';

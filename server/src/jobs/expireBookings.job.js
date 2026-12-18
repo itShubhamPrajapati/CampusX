@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import cron from 'node-cron';
 import { env } from '../config/env.js';
 import { expireStaleBookings } from '../modules/bookings/bookingExpiry.service.js';
+import { expireStalePurchaseOrders } from '../modules/purchaseOrders/purchaseOrder.service.js';
 
 let scheduledTask = null;
 let isTickRunning = false;
@@ -18,9 +19,17 @@ export function startBookingExpiryJob() {
 
     isTickRunning = true;
     try {
-      const result = await expireStaleBookings();
-      if (result.expiredCount > 0) {
-        console.info(`[JOB] Expired ${result.expiredCount} stale booking hold(s).`);
+      const [bookingResult, purchaseResult] = await Promise.all([
+        expireStaleBookings(),
+        expireStalePurchaseOrders(),
+      ]);
+      if (bookingResult.expiredCount > 0) {
+        console.info(`[JOB] Expired ${bookingResult.expiredCount} stale booking hold(s).`);
+      }
+      if (purchaseResult.expiredCount > 0) {
+        console.info(
+          `[JOB] Expired ${purchaseResult.expiredCount} stale purchase reservation(s).`
+        );
       }
     } catch (error) {
       console.error('[JOB] Booking expiry tick failed:', error.message);

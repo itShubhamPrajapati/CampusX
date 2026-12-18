@@ -19,6 +19,8 @@ import {
   ShoppingBag,
   Sparkles,
   Star,
+  Store,
+  Tag,
   User,
   X,
 } from 'lucide-react';
@@ -38,9 +40,10 @@ function PillRouterLink({ href, ...rest }) {
 
 const WORKSPACE_PILL_LINKS = [
   { href: '/dashboard', label: 'Overview' },
-  { href: '/rentals', label: 'Rentals' },
-  { href: '/dashboard/bookings', label: 'Bookings' },
-  { href: '/dashboard/service-orders', label: 'Orders' },
+  { href: '/dashboard/marketplace', label: 'My Orders' },
+  { href: '/buy', label: 'Buy' },
+  { href: '/rent', label: 'Rent' },
+  { href: '/sell', label: 'Sell' },
   { href: '/dashboard/messages', label: 'Messages' },
 ];
 
@@ -49,13 +52,17 @@ const SIDEBAR_SECTIONS = [
     heading: 'Marketplace',
     links: [
       { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
-      { to: '/rentals', label: 'Browse Rentals', icon: Package },
-      { to: '/services', label: 'Browse Services', icon: Briefcase },
+      { to: '/buy', label: 'Buy Products', icon: ShoppingBag },
+      { to: '/rent', label: 'Rent Equipment', icon: Package },
+      { to: '/college-store', label: 'Official College Store', icon: Store },
+      { to: '/sell', label: 'Sell / List Product', icon: Tag },
+      { to: '/services', label: 'CampusX Skills', icon: Briefcase },
     ],
   },
   {
     heading: 'My Activity',
     links: [
+      { to: '/dashboard/marketplace', label: 'My Marketplace & Orders', icon: ShoppingBag },
       { to: '/dashboard/listings', label: 'My Listings', icon: ListChecks, end: true },
       { to: '/dashboard/listings/new', label: 'Add Rental Item', icon: PlusCircle },
       { to: '/dashboard/bookings', label: 'My Bookings', icon: CalendarCheck },

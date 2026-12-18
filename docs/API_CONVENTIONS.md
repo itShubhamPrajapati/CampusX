@@ -226,3 +226,16 @@ All REST endpoints under `/api/v1` adhere to these conventions so frontend clien
 - `RAZORPAY_KEY_ID` (public Test Key ID `rzp_test_*`; required when `PAYMENT_PROVIDER=razorpay`)
 - `RAZORPAY_KEY_SECRET` (server-only Test Key Secret; never returned to client)
 - `RAZORPAY_WEBHOOK_SECRET` (server-only Webhook Secret; never returned to client)
+
+---
+
+### Hybrid E-Commerce Marketplace & Official College Store Endpoints
+
+- `GET /api/v1/marketplace/products` — Unified campus product catalog (`mode: buy|rent|all`, `sellerType`, `listingType`, `category`, `condition`, `minPrice`, `maxPrice`, `inStockOnly`, `sort`, `page`, `limit`)
+- `GET /api/v1/marketplace/products/:id` — Single product detail with Official College Store seller masking (`200`)
+- `GET /api/v1/marketplace/my/listings`, `GET /api/v1/marketplace/my/summary` — Student listing inventory & order summary
+- `POST /api/v1/marketplace/listings`, `PATCH /api/v1/marketplace/listings/:id`, `POST /api/v1/marketplace/listings/:id/images`, `PATCH /api/v1/marketplace/listings/:id/submit`, `PATCH /api/v1/marketplace/listings/:id/status`, `DELETE /api/v1/marketplace/listings/:id` — Student hybrid listing lifecycle with prohibited-item guard & moderation submission
+- `GET /api/v1/college-store/info`, `GET /api/v1/college-store/products`, `GET /api/v1/college-store/products/:id` — Public campus storefront info & inventory
+- `POST /api/v1/purchase-orders` (supports `Idempotency-Key`), `GET /api/v1/purchase-orders/my`, `GET /api/v1/purchase-orders/:id`, `PATCH /api/v1/purchase-orders/:id/status`, `POST /api/v1/purchase-orders/:id/cancel`, `POST /api/v1/purchase-orders/:id/checkout` — Atomic inventory reservation, Test Mode / Mock checkout, fulfillment, cancellation, and refund restoration
+- `GET /api/v1/admin/college-store/analytics|products|orders|bookings`, `POST|PATCH /api/v1/admin/college-store/products*`, `PATCH|POST /api/v1/admin/college-store/orders/:id/*`, `PATCH|POST /api/v1/admin/college-store/bookings/:id/*` — Admin-scoped Official College Store CRUD, order fulfillment, rental bookings & QR handover (`403` for students)
+- `PATCH /api/v1/admin/rentals/:id/moderation` — Approve (`ACTIVE`), reject, or suspend student marketplace listings with audit log & seller notification

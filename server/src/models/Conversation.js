@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const { Schema } = mongoose;
 
-export const CONVERSATION_CONTEXT_TYPES = ['BOOKING', 'SERVICE_ORDER'];
+export const CONVERSATION_CONTEXT_TYPES = ['BOOKING', 'SERVICE_ORDER', 'PURCHASE_ORDER'];
 
 const conversationSchema = new Schema(
   {
@@ -43,6 +43,11 @@ const conversationSchema = new Schema(
       ref: 'ServiceOrder',
       default: null,
     },
+    purchaseOrderId: {
+      type: Schema.Types.ObjectId,
+      ref: 'PurchaseOrder',
+      default: null,
+    },
     lastMessage: {
       type: String,
       trim: true,
@@ -80,12 +85,16 @@ const conversationSchema = new Schema(
 
 conversationSchema.pre('validate', function validateConversationContext() {
   if (this.contextType === 'BOOKING') {
-    if (!this.bookingId || this.serviceOrderId) {
-      throw new Error('BOOKING conversation requires bookingId and must omit serviceOrderId.');
+    if (!this.bookingId || this.serviceOrderId || this.purchaseOrderId) {
+      throw new Error('BOOKING conversation requires bookingId and must omit serviceOrderId/purchaseOrderId.');
     }
   } else if (this.contextType === 'SERVICE_ORDER') {
-    if (!this.serviceOrderId || this.bookingId) {
-      throw new Error('SERVICE_ORDER conversation requires serviceOrderId and must omit bookingId.');
+    if (!this.serviceOrderId || this.bookingId || this.purchaseOrderId) {
+      throw new Error('SERVICE_ORDER conversation requires serviceOrderId and must omit bookingId/purchaseOrderId.');
+    }
+  } else if (this.contextType === 'PURCHASE_ORDER') {
+    if (!this.purchaseOrderId || this.bookingId || this.serviceOrderId) {
+      throw new Error('PURCHASE_ORDER conversation requires purchaseOrderId and must omit bookingId/serviceOrderId.');
     }
   }
 });
@@ -107,6 +116,15 @@ conversationSchema.index(
     unique: true,
     partialFilterExpression: {
       serviceOrderId: { $type: 'objectId' },
+    },
+  }
+);
+conversationSchema.index(
+  { purchaseOrderId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      purchaseOrderId: { $type: 'objectId' },
     },
   }
 );
@@ -165,6 +183,16 @@ export function sanitizeConversation(doc, currentUserId = null) {
         }
       : null;
 
+  const purchaseOrder =
+    obj.purchaseOrderId && typeof obj.purchaseOrderId === 'object' && obj.purchaseOrderId._id
+      ? {
+          id: obj.purchaseOrderId._id.toString(),
+          orderNumber: obj.purchaseOrderId.orderNumber,
+          status: obj.purchaseOrderId.orderStatus,
+          itemTitle: obj.purchaseOrderId.items?.[0]?.title || '',
+        }
+      : null;
+
   return {
     id: obj._id.toString(),
     participants,
@@ -173,8 +201,10 @@ export function sanitizeConversation(doc, currentUserId = null) {
     contextType: obj.contextType,
     bookingId: booking ? booking.id : obj.bookingId?.toString() || null,
     serviceOrderId: serviceOrder ? serviceOrder.id : obj.serviceOrderId?.toString() || null,
+    purchaseOrderId: purchaseOrder ? purchaseOrder.id : obj.purchaseOrderId?.toString() || null,
     booking,
     serviceOrder,
+    purchaseOrder,
     lastMessage: obj.lastMessage || '',
     lastMessageAt: obj.lastMessageAt ?? null,
     lastMessageSenderId: obj.lastMessageSenderId ? obj.lastMessageSenderId.toString() : null,

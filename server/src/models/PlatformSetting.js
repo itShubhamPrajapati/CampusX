@@ -38,6 +38,16 @@ const platformSettingSchema = new Schema(
       default: true,
       required: true,
     },
+    marketplaceSalesEnabled: {
+      type: Boolean,
+      default: true,
+      required: true,
+    },
+    collegeStoreEnabled: {
+      type: Boolean,
+      default: true,
+      required: true,
+    },
     servicesEnabled: {
       type: Boolean,
       default: true,
@@ -91,6 +101,8 @@ export function sanitizePlatformSetting(doc) {
     maintenanceBannerText: obj.maintenanceBannerText || '',
     maintenanceMode: Boolean(obj.maintenanceMode),
     rentalsEnabled: obj.rentalsEnabled !== false,
+    marketplaceSalesEnabled: obj.marketplaceSalesEnabled !== false,
+    collegeStoreEnabled: obj.collegeStoreEnabled !== false,
     servicesEnabled: obj.servicesEnabled !== false,
     registrationEnabled: obj.registrationEnabled !== false,
     updatedById: obj.updatedById ? obj.updatedById.toString() : null,

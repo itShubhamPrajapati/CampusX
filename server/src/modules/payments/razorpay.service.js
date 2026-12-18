@@ -10,6 +10,7 @@ import {
   sanitizePayment,
 } from '../../models/Payment.js';
 import { RazorpayWebhookEvent } from '../../models/RazorpayWebhookEvent.js';
+import { PurchaseOrder, sanitizePurchaseOrder } from '../../models/PurchaseOrder.js';
 import { Refund, sanitizeRefund } from '../../models/Refund.js';
 import { ServiceOrder, sanitizeServiceOrder } from '../../models/ServiceOrder.js';
 import { ApiError } from '../../utils/ApiError.js';
@@ -23,8 +24,10 @@ import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
 import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 import {
   confirmBookingPaymentInTx,
+  confirmPurchasePaymentInTx,
   confirmServiceOrderPaymentInTx,
   failBookingPaymentInTx,
+  failPurchasePaymentInTx,
   failServiceOrderPaymentInTx,
 } from './paymentStateTransitions.js';
 import { getPaymentProvider } from './providers/paymentProviderFactory.js';
@@ -59,7 +62,8 @@ function getRazorpayPublicKey(provider) {
 }
 
 function buildOrderReceipt(targetType, entityId) {
-  const prefix = targetType === 'BOOKING' ? 'cx_bk' : 'cx_so';
+  const prefix =
+    targetType === 'BOOKING' ? 'cx_bk' : targetType === 'PURCHASE' ? 'cx_po' : 'cx_so';
   const suffix = crypto.randomBytes(3).toString('hex');
   return `${prefix}_${String(entityId).slice(-10)}_${suffix}`.slice(0, 40);
 }
@@ -90,15 +94,38 @@ function buildSafeCheckoutConfig({ provider, payment, description }) {
       paymentId: payment._id.toString(),
       ...(payment.bookingId ? { bookingId: payment.bookingId.toString() } : {}),
       ...(payment.serviceOrderId ? { serviceOrderId: payment.serviceOrderId.toString() } : {}),
+      ...(payment.purchaseOrderId ? { purchaseOrderId: payment.purchaseOrderId.toString() } : {}),
     },
   };
 }
 
-function formatCheckoutEntityContext({ payment, booking, serviceOrder }) {
+function formatCheckoutEntityContext({ payment, booking, serviceOrder, purchaseOrder }) {
   if (payment.targetType === 'BOOKING') {
     return `CampusX Rental Booking Deposit & Fee (${booking?.bookingNumber || payment.bookingId})`;
   }
+  if (payment.targetType === 'PURCHASE') {
+    return `CampusX Marketplace Purchase (${purchaseOrder?.orderNumber || payment.purchaseOrderId})`;
+  }
   return `CampusX Micro-Service Order (${serviceOrder?.orderNumber || payment.serviceOrderId})`;
+}
+
+function resolveGatewayTargetState(payment, targetDoc) {
+  if (payment.targetType === 'PURCHASE') {
+    return {
+      status: targetDoc.orderStatus,
+      expiresAt: targetDoc.reservationExpiresAt,
+      isPayableState: targetDoc.orderStatus === 'PENDING_PAYMENT',
+      isExpiryValid: !targetDoc.reservationExpiresAt || targetDoc.reservationExpiresAt > new Date(),
+      actorIdFallback: targetDoc.buyerId,
+    };
+  }
+  return {
+    status: targetDoc.status,
+    expiresAt: targetDoc.holdExpiresAt,
+    isPayableState: ['ACCEPTED', 'PAYMENT_PENDING'].includes(targetDoc.status),
+    isExpiryValid: Boolean(targetDoc.holdExpiresAt && targetDoc.holdExpiresAt > new Date()),
+    actorIdFallback: payment.targetType === 'BOOKING' ? targetDoc.renterId : targetDoc.buyerId,
+  };
 }
 
 async function applyGatewayPaymentState({
@@ -141,15 +168,23 @@ async function applyGatewayPaymentState({
     const targetDoc =
       payment.targetType === 'BOOKING'
         ? await Booking.findById(payment.bookingId).session(session)
-        : await ServiceOrder.findById(payment.serviceOrderId).session(session);
+        : payment.targetType === 'PURCHASE'
+          ? await PurchaseOrder.findById(payment.purchaseOrderId).session(session)
+          : await ServiceOrder.findById(payment.serviceOrderId).session(session);
 
     if (!targetDoc) {
       throw new ApiError(
         404,
         payment.targetType === 'BOOKING'
           ? 'Associated booking not found.'
-          : 'Associated service order not found.',
-        payment.targetType === 'BOOKING' ? 'BOOKING_NOT_FOUND' : 'SERVICE_ORDER_NOT_FOUND'
+          : payment.targetType === 'PURCHASE'
+            ? 'Associated purchase order not found.'
+            : 'Associated service order not found.',
+        payment.targetType === 'BOOKING'
+          ? 'BOOKING_NOT_FOUND'
+          : payment.targetType === 'PURCHASE'
+            ? 'PURCHASE_ORDER_NOT_FOUND'
+            : 'SERVICE_ORDER_NOT_FOUND'
       );
     }
 
@@ -167,6 +202,7 @@ async function applyGatewayPaymentState({
         payment,
         booking: payment.targetType === 'BOOKING' ? targetDoc : null,
         serviceOrder: payment.targetType === 'SERVICE_ORDER' ? targetDoc : null,
+        purchaseOrder: payment.targetType === 'PURCHASE' ? targetDoc : null,
         depositHold: existingHold,
         idempotent: true,
         captured: true,
@@ -174,8 +210,9 @@ async function applyGatewayPaymentState({
     }
 
     if (gwStatus === 'captured') {
+      const targetState = resolveGatewayTargetState(payment, targetDoc);
       // Hold expiry safety guard: do not confirm an expired booking/order
-      if (!targetDoc.holdExpiresAt || targetDoc.holdExpiresAt <= now || !['ACCEPTED', 'PAYMENT_PENDING'].includes(targetDoc.status)) {
+      if (!targetState.isPayableState || !targetState.isExpiryValid) {
         const recordedLateCapture = await Payment.findOneAndUpdate(
           { _id: payment._id, status: { $in: OPEN_PAYMENT_STATUSES } },
           {
@@ -192,19 +229,18 @@ async function applyGatewayPaymentState({
                 'Captured at gateway after CampusX hold expiry; admin review or refund required.',
             },
           },
-          { new: true, session }
+          { returnDocument: 'after', session }
         );
         return {
           lateCaptureExpired: true,
           payment: recordedLateCapture || payment,
           booking: payment.targetType === 'BOOKING' ? targetDoc : null,
           serviceOrder: payment.targetType === 'SERVICE_ORDER' ? targetDoc : null,
+          purchaseOrder: payment.targetType === 'PURCHASE' ? targetDoc : null,
         };
       }
 
-      const actorId =
-        actorUser?.id ||
-        (payment.targetType === 'BOOKING' ? targetDoc.renterId : targetDoc.buyerId);
+      const actorId = actorUser?.id || targetState.actorIdFallback;
 
       if (payment.targetType === 'BOOKING') {
         const res = await confirmBookingPaymentInTx({
@@ -219,6 +255,23 @@ async function applyGatewayPaymentState({
           receiptNumber: payment.orderReceipt || gwPaymentId,
           checkoutSignatureVerified,
           reasonText: `${reasonPrefix} payment captured (${gwPaymentId})`,
+          now,
+        });
+        return { ...res, captured: true };
+      }
+
+      if (payment.targetType === 'PURCHASE') {
+        const res = await confirmPurchasePaymentInTx({
+          session,
+          payment,
+          purchaseOrder: targetDoc,
+          actorId,
+          providerPaymentId: gwPaymentId,
+          providerStatus: 'captured',
+          paymentMethod: mappedMethod,
+          receiptNumber: payment.orderReceipt || gwPaymentId,
+          checkoutSignatureVerified,
+          reasonText: `${reasonPrefix} purchase payment captured (${gwPaymentId})`,
           now,
         });
         return { ...res, captured: true };
@@ -264,6 +317,7 @@ async function applyGatewayPaymentState({
         payment: authUpdated || payment,
         booking: payment.targetType === 'BOOKING' ? targetDoc : null,
         serviceOrder: payment.targetType === 'SERVICE_ORDER' ? targetDoc : null,
+        purchaseOrder: payment.targetType === 'PURCHASE' ? targetDoc : null,
         depositHold: null,
         authorizedOnly: true,
         captured: false,
@@ -278,6 +332,7 @@ async function applyGatewayPaymentState({
           payment,
           booking: payment.targetType === 'BOOKING' ? targetDoc : null,
           serviceOrder: payment.targetType === 'SERVICE_ORDER' ? targetDoc : null,
+          purchaseOrder: payment.targetType === 'PURCHASE' ? targetDoc : null,
           depositHold: null,
           ignoredFailure: true,
           captured: false,
@@ -294,6 +349,7 @@ async function applyGatewayPaymentState({
           payment,
           booking: payment.targetType === 'BOOKING' ? targetDoc : null,
           serviceOrder: payment.targetType === 'SERVICE_ORDER' ? targetDoc : null,
+          purchaseOrder: payment.targetType === 'PURCHASE' ? targetDoc : null,
           depositHold: null,
           ignoredFailure: true,
           captured: false,
@@ -324,6 +380,23 @@ async function applyGatewayPaymentState({
         return { ...res, failed: true, captured: false };
       }
 
+      if (payment.targetType === 'PURCHASE') {
+        const res = await failPurchasePaymentInTx({
+          session,
+          payment,
+          purchaseOrder: targetDoc,
+          actorId,
+          providerPaymentId: gwPaymentId,
+          providerStatus: 'failed',
+          failureCode: failCode,
+          failureDescription: failDesc,
+          failureReason: failDesc,
+          reasonText: `${reasonPrefix} purchase payment failed (${failDesc}); reservation remains open for retry`,
+          now,
+        });
+        return { ...res, failed: true, captured: false };
+      }
+
       const res = await failServiceOrderPaymentInTx({
         session,
         payment,
@@ -345,6 +418,7 @@ async function applyGatewayPaymentState({
       payment,
       booking: payment.targetType === 'BOOKING' ? targetDoc : null,
       serviceOrder: payment.targetType === 'SERVICE_ORDER' ? targetDoc : null,
+      purchaseOrder: payment.targetType === 'PURCHASE' ? targetDoc : null,
       depositHold: null,
       captured: false,
       pending: true,
@@ -989,6 +1063,255 @@ export async function initiateRazorpayServiceOrderCheckout({
   };
 }
 
+export async function initiateRazorpayPurchaseOrderCheckout({
+  buyerUser,
+  purchaseOrderId,
+  idempotencyKey = null,
+}) {
+  await assertConsentNotWithdrawn(
+    buyerUser.id,
+    DPDP_PURPOSE_KEYS.MARKETPLACE_TRANSACTIONS,
+    'Marketplace transaction consent is currently withdrawn. Re-enable it in Privacy Center before initiating checkout.'
+  );
+
+  const cleanIdempotencyKey =
+    typeof idempotencyKey === 'string' && idempotencyKey.trim()
+      ? idempotencyKey.trim().slice(0, 128)
+      : null;
+
+  const now = new Date();
+  const provider = getPaymentProvider('RAZORPAY');
+
+  const draftResult = await runInTransaction(async (session) => {
+    const order = await PurchaseOrder.findById(purchaseOrderId).session(session);
+    if (!order) {
+      throw new ApiError(404, 'Purchase order not found.', 'PURCHASE_ORDER_NOT_FOUND');
+    }
+
+    if (order.buyerId.toString() !== buyerUser.id) {
+      throw new ApiError(
+        403,
+        'Only the buyer who placed this purchase order can initiate checkout.',
+        'NOT_PURCHASE_BUYER'
+      );
+    }
+
+    const purchaseAmountPaise = order.subtotalPaise ?? order.totalPaise ?? 0;
+    const totalPayablePaise = order.totalPaise ?? 0;
+    if (!Number.isSafeInteger(totalPayablePaise) || totalPayablePaise <= 0) {
+      throw new ApiError(400, 'Purchase order payable amount must be positive.', 'INVALID_PAYABLE_AMOUNT');
+    }
+
+    const requestFingerprint = computeRazorpayFingerprint({
+      targetType: 'PURCHASE',
+      entityId: order._id,
+      actorId: buyerUser.id,
+      amountPaise: totalPayablePaise,
+    });
+
+    if (cleanIdempotencyKey) {
+      const existingByKey = await Payment.findOne({
+        buyerId: buyerUser.id,
+        idempotencyKey: cleanIdempotencyKey,
+      }).session(session);
+
+      if (existingByKey) {
+        if (existingByKey.requestFingerprint !== requestFingerprint) {
+          throw new ApiError(
+            409,
+            'Idempotency-Key was already used for a different checkout request.',
+            'IDEMPOTENCY_KEY_CONFLICT'
+          );
+        }
+        return {
+          payment: existingByKey,
+          purchaseOrder: order,
+          idempotent: true,
+          needsGatewayOrder:
+            !existingByKey.providerOrderId && OPEN_PAYMENT_STATUSES.includes(existingByKey.status),
+        };
+      }
+    }
+
+    const existingPaid = await Payment.findOne({
+      purchaseOrderId: order._id,
+      status: { $in: PAID_PAYMENT_STATUSES },
+    }).session(session);
+    if (existingPaid) {
+      throw new ApiError(
+        409,
+        'Payment has already succeeded for this purchase order.',
+        'PAYMENT_ALREADY_SUCCEEDED'
+      );
+    }
+
+    if (order.orderStatus !== 'PENDING_PAYMENT') {
+      throw new ApiError(
+        409,
+        `Purchase checkout cannot be initiated while order status is ${order.orderStatus}.`,
+        'PURCHASE_ORDER_NOT_PAYABLE'
+      );
+    }
+
+    if (order.reservationExpiresAt && order.reservationExpiresAt <= now) {
+      await Payment.updateMany(
+        {
+          targetType: 'PURCHASE',
+          purchaseOrderId: order._id,
+          status: { $in: OPEN_PAYMENT_STATUSES },
+        },
+        { $set: { status: 'EXPIRED', expiredAt: now } },
+        { session }
+      );
+      return { expired: true };
+    }
+
+    const existingOpen = await Payment.findOne({
+      purchaseOrderId: order._id,
+      provider: 'RAZORPAY',
+      status: { $in: ['CREATED', 'PENDING', 'AUTHORIZED'] },
+    }).session(session);
+
+    if (existingOpen) {
+      return {
+        payment: existingOpen,
+        purchaseOrder: order,
+        idempotent: true,
+        needsGatewayOrder: !existingOpen.providerOrderId,
+      };
+    }
+
+    const orderReceipt = buildOrderReceipt('PURCHASE', order._id);
+    const [payment] = await Payment.create(
+      [
+        {
+          targetType: 'PURCHASE',
+          purchaseOrderId: order._id,
+          buyerId: order.buyerId,
+          ownerId: order.sellerId,
+          itemId: order.items?.[0]?.listingId || null,
+          sellerType: order.sellerType || 'STUDENT',
+          collegeId: order.collegeId,
+          provider: 'RAZORPAY',
+          providerEnvironment: 'TEST',
+          orderReceipt,
+          providerOrderId: null,
+          providerPaymentId: null,
+          providerStatus: 'creating',
+          idempotencyKey: cleanIdempotencyKey,
+          requestFingerprint,
+          currency: 'INR',
+          rentalAmountPaise: 0,
+          serviceAmountPaise: 0,
+          purchaseAmountPaise,
+          depositAmountPaise: 0,
+          totalPayablePaise,
+          status: 'CREATED',
+          paymentMethod: 'RAZORPAY_CHECKOUT',
+          isDemoSimulation: true,
+          initiatedAt: now,
+          expiresAt: order.reservationExpiresAt || null,
+        },
+      ],
+      { session }
+    );
+
+    return {
+      payment,
+      purchaseOrder: order,
+      idempotent: false,
+      needsGatewayOrder: true,
+    };
+  });
+
+  if (draftResult?.expired) {
+    throw new ApiError(
+      409,
+      'Your stock reservation window expired before payment checkout. Please place a new order.',
+      'PURCHASE_RESERVATION_EXPIRED'
+    );
+  }
+
+  let finalPayment = draftResult.payment;
+  let finalOrder = draftResult.purchaseOrder;
+
+  if (!draftResult.needsGatewayOrder && finalPayment.providerOrderId) {
+    try {
+      const gwOrder = await provider.fetchOrder(finalPayment.providerOrderId);
+      if (gwOrder?.status === 'paid' && typeof provider.fetchOrderPayments === 'function') {
+        const orderPayments = await provider.fetchOrderPayments(finalPayment.providerOrderId);
+        const items = orderPayments?.items || orderPayments || [];
+        const captured = items.find((item) => item.status === 'captured');
+        if (captured) {
+          const reconciled = await applyGatewayPaymentState({
+            paymentId: finalPayment._id,
+            gatewayPayment: captured,
+            actorUser: buyerUser,
+            reasonPrefix: 'Razorpay Test Mode reconciled',
+          });
+          finalPayment = reconciled.payment;
+          finalOrder = reconciled.purchaseOrder || finalOrder;
+        }
+      }
+    } catch {
+      // Return DB order safely if gateway fetch hits transient error
+    }
+  }
+
+  if (draftResult.needsGatewayOrder) {
+    try {
+      const gwOrder = await provider.createOrder({
+        amountPaise: finalPayment.totalPayablePaise,
+        currency: finalPayment.currency,
+        receipt: finalPayment.orderReceipt,
+        notes: {
+          targetType: 'PURCHASE',
+          purchaseOrderId: finalOrder._id.toString(),
+          paymentId: finalPayment._id.toString(),
+          collegeId: finalPayment.collegeId.toString(),
+        },
+      });
+
+      finalPayment = await Payment.findByIdAndUpdate(
+        finalPayment._id,
+        {
+          $set: {
+            providerOrderId: gwOrder.id,
+            providerStatus: gwOrder.status || 'created',
+            status: 'PENDING',
+          },
+        },
+        { returnDocument: 'after' }
+      );
+    } catch (error) {
+      await Payment.findByIdAndUpdate(finalPayment._id, {
+        $set: {
+          providerStatus: 'gateway_error',
+          failureDescription: error.message || 'Gateway order creation error',
+        },
+      });
+      throw error instanceof ApiError
+        ? error
+        : new ApiError(
+            502,
+            'Razorpay order creation failed or timed out. Please retry shortly.',
+            'RAZORPAY_GATEWAY_ERROR'
+          );
+    }
+  }
+
+  return {
+    payment: sanitizePayment(finalPayment),
+    purchaseOrder: sanitizePurchaseOrder(finalOrder),
+    checkout: buildSafeCheckoutConfig({
+      provider,
+      payment: finalPayment,
+      description: formatCheckoutEntityContext({ payment: finalPayment, purchaseOrder: finalOrder }),
+    }),
+    idempotent: Boolean(draftResult.idempotent),
+  };
+}
+
 export async function verifyRazorpayCheckout({
   actorUser,
   razorpayOrderId,
@@ -1067,6 +1390,7 @@ export async function verifyRazorpayCheckout({
     payment: sanitizePayment(result.payment),
     booking: result.booking ? sanitizeBooking(result.booking) : null,
     serviceOrder: result.serviceOrder ? sanitizeServiceOrder(result.serviceOrder) : null,
+    purchaseOrder: result.purchaseOrder ? sanitizePurchaseOrder(result.purchaseOrder) : null,
     depositHold: result.depositHold ? sanitizeDepositHold(result.depositHold) : null,
   };
 }
@@ -1131,6 +1455,27 @@ async function applyRefundWebhookEvent({ refundEntity }) {
     }
 
     await payment.save({ session });
+
+    if (payment.targetType === 'PURCHASE' && payment.purchaseOrderId) {
+      const po = await PurchaseOrder.findById(payment.purchaseOrderId).session(session);
+      if (po) {
+        if (refundedTotal >= payment.totalPayablePaise) {
+          po.orderStatus = 'REFUNDED';
+          po.paymentStatus = 'REFUNDED';
+          po.refundStatus = 'FULL';
+          po.refundedAmountPaise = refundedTotal;
+        } else if (pendingTotal > 0) {
+          po.orderStatus = 'REFUND_PENDING';
+          po.paymentStatus = 'REFUND_PENDING';
+          po.refundStatus = 'PENDING';
+          po.refundedAmountPaise = refundedTotal;
+        } else if (refundedTotal > 0) {
+          po.refundStatus = 'PARTIAL';
+          po.refundedAmountPaise = refundedTotal;
+        }
+        await po.save({ session });
+      }
+    }
   });
 }
 
@@ -1309,6 +1654,7 @@ export async function reconcileAndGetPaymentStatus({ user, paymentId }) {
     payment.ownerId?.toString(),
     payment.buyerId?.toString(),
     payment.providerId?.toString(),
+    payment.ownerId?.toString(),
   ].filter(Boolean);
 
   const isAdmin = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
@@ -1330,6 +1676,9 @@ export async function reconcileAndGetPaymentStatus({ user, paymentId }) {
   let finalPayment = payment;
   let bookingDoc = payment.bookingId ? await Booking.findById(payment.bookingId) : null;
   let orderDoc = payment.serviceOrderId ? await ServiceOrder.findById(payment.serviceOrderId) : null;
+  let purchaseOrderDoc = payment.purchaseOrderId
+    ? await PurchaseOrder.findById(payment.purchaseOrderId)
+    : null;
 
   if (
     payment.provider === 'RAZORPAY' &&
@@ -1349,6 +1698,7 @@ export async function reconcileAndGetPaymentStatus({ user, paymentId }) {
           finalPayment = applied.payment;
           bookingDoc = applied.booking || bookingDoc;
           orderDoc = applied.serviceOrder || orderDoc;
+          purchaseOrderDoc = applied.purchaseOrder || purchaseOrderDoc;
           reconciled = true;
         }
       } else if (typeof provider.fetchOrderPayments === 'function') {
@@ -1369,6 +1719,7 @@ export async function reconcileAndGetPaymentStatus({ user, paymentId }) {
           finalPayment = applied.payment;
           bookingDoc = applied.booking || bookingDoc;
           orderDoc = applied.serviceOrder || orderDoc;
+          purchaseOrderDoc = applied.purchaseOrder || purchaseOrderDoc;
           reconciled = true;
         } else if (gwOrder?.status) {
           finalPayment.providerStatus = gwOrder.status;
@@ -1385,6 +1736,7 @@ export async function reconcileAndGetPaymentStatus({ user, paymentId }) {
     payment: sanitizePayment(finalPayment),
     booking: bookingDoc ? sanitizeBooking(bookingDoc) : null,
     serviceOrder: orderDoc ? sanitizeServiceOrder(orderDoc) : null,
+    purchaseOrder: purchaseOrderDoc ? sanitizePurchaseOrder(purchaseOrderDoc) : null,
     reconciled,
   };
 }
@@ -1559,6 +1911,39 @@ export async function initiateRazorpayRefund({
           'INVALID_REFUND_REASON'
         );
       }
+    } else if (payment.targetType === 'PURCHASE') {
+      const purchaseOrder = await PurchaseOrder.findById(payment.purchaseOrderId).session(session);
+      if (!purchaseOrder) {
+        throw new ApiError(404, 'Associated purchase order not found.', 'PURCHASE_ORDER_NOT_FOUND');
+      }
+
+      if (reasonCategory === 'PURCHASE_CANCELLATION') {
+        if (!['CANCELLED', 'REFUND_PENDING', 'REFUNDED'].includes(purchaseOrder.orderStatus)) {
+          throw new ApiError(
+            409,
+            `Purchase cancellation refund requires status CANCELLED or REFUND_PENDING (current: ${purchaseOrder.orderStatus}).`,
+            'PURCHASE_ORDER_NOT_CANCELLED'
+          );
+        }
+      } else if (reasonCategory === 'ADMIN_ADJUSTMENT') {
+        if (
+          !['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'COMPLETED', 'CANCELLED'].includes(
+            purchaseOrder.orderStatus
+          )
+        ) {
+          throw new ApiError(
+            409,
+            `Admin refund adjustment is not permitted while purchase order status is ${purchaseOrder.orderStatus}.`,
+            'INVALID_PURCHASE_ORDER_STATE_FOR_REFUND'
+          );
+        }
+      } else {
+        throw new ApiError(
+          400,
+          'Invalid refund reason category for purchase payment.',
+          'INVALID_REFUND_REASON'
+        );
+      }
     }
 
     const [refund] = await Refund.create(
@@ -1568,6 +1953,7 @@ export async function initiateRazorpayRefund({
           targetType: payment.targetType,
           bookingId: payment.bookingId,
           serviceOrderId: payment.serviceOrderId,
+          purchaseOrderId: payment.purchaseOrderId,
           disputeId,
           collegeId: payment.collegeId,
           provider: 'RAZORPAY',
@@ -1679,6 +2065,9 @@ export async function initiateRazorpayRefund({
 
     const recipientId =
       payment.targetType === 'BOOKING' ? payment.renterId : payment.buyerId;
+    const notifEntityType =
+      payment.targetType === 'PURCHASE' ? 'PURCHASE_ORDER' : payment.targetType;
+    const targetRefId = payment.bookingId || payment.serviceOrderId || payment.purchaseOrderId;
     const notifResult = await createNotification({
       recipientId,
       collegeId: payment.collegeId,
@@ -1688,8 +2077,8 @@ export async function initiateRazorpayRefund({
       message: `A Razorpay Test Mode refund (${refund.providerRefundId}) was ${
         gwIsProcessed ? 'processed' : 'initiated'
       } for your payment.`,
-      entityType: payment.targetType,
-      entityId: payment.bookingId || payment.serviceOrderId,
+      entityType: notifEntityType,
+      entityId: targetRefId,
       idempotencyKey: `razorpay_refund:${refund._id.toString()}:${refund.status}`,
       session,
     });
@@ -1697,8 +2086,8 @@ export async function initiateRazorpayRefund({
     await recordAuditLog({
       actorUser: adminUser,
       action: 'RAZORPAY_TEST_REFUND_ISSUED',
-      targetType: payment.targetType,
-      targetId: payment.bookingId || payment.serviceOrderId,
+      targetType: notifEntityType,
+      targetId: targetRefId,
       collegeId: payment.collegeId,
       reason: reasonNote,
       metadata: {

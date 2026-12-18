@@ -81,6 +81,12 @@ const bookingSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    sellerType: {
+      type: String,
+      enum: ['STUDENT', 'COLLEGE'],
+      default: 'STUDENT',
+      required: true,
+    },
     renterId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -264,16 +270,26 @@ export function sanitizeBooking(doc) {
         }
       : null;
 
+  const sellerType = obj.sellerType || obj.itemId?.sellerType || 'STUDENT';
   const owner =
-    obj.ownerId && typeof obj.ownerId === 'object' && obj.ownerId.fullName
+    sellerType === 'COLLEGE'
       ? {
-          id: String(obj.ownerId._id),
-          fullName: obj.ownerId.fullName,
-          department: obj.ownerId.department ?? null,
-          academicYear: obj.ownerId.academicYear ?? null,
-          profileImage: obj.ownerId.profileImage ?? null,
+          id: null,
+          fullName: 'Official College Store',
+          department: 'Official Institution Store',
+          academicYear: null,
+          profileImage: null,
+          isOfficialStore: true,
         }
-      : null;
+      : obj.ownerId && typeof obj.ownerId === 'object' && obj.ownerId.fullName
+        ? {
+            id: String(obj.ownerId._id),
+            fullName: obj.ownerId.fullName,
+            department: obj.ownerId.department ?? null,
+            academicYear: obj.ownerId.academicYear ?? null,
+            profileImage: obj.ownerId.profileImage ?? null,
+          }
+        : null;
 
   const renter =
     obj.renterId && typeof obj.renterId === 'object' && obj.renterId.fullName
@@ -293,7 +309,13 @@ export function sanitizeBooking(doc) {
     bookingNumber: obj.bookingNumber,
     itemId: obj.itemId?._id ? String(obj.itemId._id) : String(obj.itemId),
     item,
-    ownerId: obj.ownerId?._id ? String(obj.ownerId._id) : String(obj.ownerId),
+    sellerType,
+    ownerId:
+      sellerType === 'COLLEGE'
+        ? null
+        : obj.ownerId?._id
+          ? String(obj.ownerId._id)
+          : String(obj.ownerId),
     owner,
     renterId: obj.renterId?._id ? String(obj.renterId._id) : String(obj.renterId),
     renter,

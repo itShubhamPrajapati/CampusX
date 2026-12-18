@@ -49,6 +49,29 @@ export async function initiateServiceOrderCheckout(req, res) {
   });
 }
 
+export async function initiatePurchaseOrderCheckout(req, res) {
+  const idempotencyKey = req.get('Idempotency-Key') || req.get('x-idempotency-key') || null;
+  const result = await paymentService.initiatePurchaseOrderCheckout({
+    buyerUser: req.user,
+    purchaseOrderId: req.params.id,
+    paymentMethod: req.body?.paymentMethod,
+    idempotencyKey,
+  });
+
+  const isRazorpay = result.payment?.provider === 'RAZORPAY';
+  return sendSuccess(res, {
+    statusCode: result.idempotent ? 200 : 201,
+    message: isRazorpay
+      ? result.idempotent
+        ? 'Returned existing Razorpay Test Mode purchase order.'
+        : 'Razorpay Test Mode purchase order created (simulated test gateway — no real money).'
+      : result.idempotent
+        ? 'Returned existing mock purchase checkout session.'
+        : 'Purchase checkout session initiated (CampusX Demo Simulation).',
+    data: result,
+  });
+}
+
 export async function mockCompletePayment(req, res) {
   const result = await paymentService.mockCompletePayment({
     renterUser: req.user,
@@ -57,14 +80,18 @@ export async function mockCompletePayment(req, res) {
     failureReason: req.body.failureReason,
   });
 
-  const isServiceOrder = result.payment?.targetType === 'SERVICE_ORDER';
+  const targetType = result.payment?.targetType;
+  let successMessage = 'Mock payment succeeded, booking confirmed, and security deposit held in ledger.';
+  if (targetType === 'SERVICE_ORDER') {
+    successMessage = 'SERVICE ORDER PAYMENT SIMULATED — NO REAL MONEY WAS CHARGED. Order is now IN_PROGRESS.';
+  } else if (targetType === 'PURCHASE') {
+    successMessage = 'PURCHASE PAYMENT SIMULATED — NO REAL MONEY WAS CHARGED. Order is now CONFIRMED.';
+  }
+
   return sendSuccess(res, {
-    message:
-      result.payment.status === 'SUCCEEDED'
-        ? isServiceOrder
-          ? 'SERVICE ORDER PAYMENT SIMULATED — NO REAL MONEY WAS CHARGED. Order is now IN_PROGRESS.'
-          : 'Mock payment succeeded, booking confirmed, and security deposit held in ledger.'
-        : 'Mock payment marked as failed. You can retry checkout while your hold is active.',
+    message: result.payment.status === 'SUCCEEDED'
+      ? successMessage
+      : 'Mock payment marked as failed. You can retry checkout while your hold is active.',
     data: result,
   });
 }
@@ -80,13 +107,16 @@ export async function verifyRazorpayCheckout(req, res) {
 
   let message = 'Razorpay test payment verified cleanly.';
   if (result.captured) {
-    message =
-      result.payment?.targetType === 'SERVICE_ORDER'
-        ? 'Razorpay Test Mode payment verified and captured. Service order is now IN_PROGRESS.'
-        : 'Razorpay Test Mode payment verified and captured. Booking is confirmed and security deposit held.';
+    if (result.payment?.targetType === 'SERVICE_ORDER') {
+      message = 'Razorpay Test Mode payment verified and captured. Service order is now IN_PROGRESS.';
+    } else if (result.payment?.targetType === 'PURCHASE') {
+      message = 'Razorpay Test Mode payment verified and captured. Purchase order is now CONFIRMED.';
+    } else {
+      message = 'Razorpay Test Mode payment verified and captured. Booking is confirmed and security deposit held.';
+    }
   } else if (result.authorizedOnly) {
     message =
-      'Payment is authorized in Razorpay Test Mode and awaiting capture. Your booking is not confirmed yet.';
+      'Payment is authorized in Razorpay Test Mode and awaiting capture. Your order is not confirmed yet.';
   } else if (result.failed) {
     message = 'Razorpay test payment failed. Your hold remains open if unexpired so you can retry.';
   }

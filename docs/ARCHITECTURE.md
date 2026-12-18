@@ -119,3 +119,10 @@ campusx/
 - **Explicit Deployment Tier (`APP_ENV=development|staging|production`):** Decouples Node runtime optimization (`NODE_ENV`) from deployment safety policies so hosted staging environments running `NODE_ENV=production` + `APP_ENV=staging` can validate Razorpay Test Mode safely while `APP_ENV=production` rejects `MOCK`, `RAZORPAY_MODE=test`, console mail, and local image storage.
 - **Proxy & Cookie Readiness:** `app.set('trust proxy', 1)` is active in `staging` and `production` for accurate rate-limiting and TLS cookie handling behind cloud load balancers; `COOKIE_SAME_SITE=none` strictly enforces `COOKIE_SECURE=true` for cross-origin SPAs.
 - **SPA Routing Fallback:** `client/vercel.json` rewrites client routes cleanly to `/index.html`. See [STAGING_DEPLOYMENT_GUIDE.md](./STAGING_DEPLOYMENT_GUIDE.md) and [SECURITY_CHECKLIST.md](./SECURITY_CHECKLIST.md).
+
+---
+
+## Hybrid E-Commerce Marketplace Architecture ("Rent. Buy. Sell. Share. Earn. Connect.")
+
+- **Single-College Unified Catalog (`RentalItem` extension):** Preserves all Phase 3–12 rental indexes, bookings, and handovers while introducing `sellerType` (`STUDENT` | `COLLEGE`), `listingType` (`SALE` | `RENT` | `SALE_AND_RENT`), inventory counters (`stockQuantity`, `availableQuantity`, `reservedQuantity`, `soldQuantity`), and a gated `moderationStatus` approval queue. Individual Admin identities on `COLLEGE` listings are masked publicly as Official College Store while retaining `createdBy` in internal audit records.
+- **Atomic Purchase Orders & Inventory Concurrency (`purchaseOrder.service.js` + `paymentStateTransitions.js`):** Order creation reserves inventory atomically inside MongoDB multi-document transactions (`$gte: quantity` guard preventing negative stock), honors `Idempotency-Key` deduplication, creates `PurchaseOrder` snapshots + `Payment` records (`targetType: 'PURCHASE'`), finalizes `reservedQuantity -> soldQuantity` upon captured Razorpay Test Mode or Mock payment, restores stock cleanly on cancellation or stale reservation expiry (`expireBookings.job.js`), and blocks DPDP account erasure while orders remain open.

@@ -1,7 +1,13 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { AUDIT_TARGET_TYPES } from '../../models/AuditLog.js';
-import { RENTAL_CATEGORIES, RENTAL_STATUSES } from '../../models/RentalItem.js';
+import {
+  LISTING_TYPES,
+  MARKETPLACE_CATEGORIES,
+  MODERATION_STATUSES,
+  RENTAL_STATUSES,
+  SELLER_TYPES,
+} from '../../models/RentalItem.js';
 import { ACCOUNT_STATUSES, ACADEMIC_YEARS, VERIFICATION_STATUSES } from '../../models/User.js';
 import { SERVICE_CATEGORIES } from '../services/serviceCategories.js';
 import { SERVICE_STATUSES } from '../../models/Service.js';
@@ -136,12 +142,30 @@ export const updateUserAccountStatusSchema = z.object({
 
 export const adminRentalsQuerySchema = z.object({
   search: z.string().trim().max(80).optional().default(''),
-  category: z.enum(['ALL', ...RENTAL_CATEGORIES]).optional().default('ALL'),
+  category: z.enum(['ALL', ...MARKETPLACE_CATEGORIES]).optional().default('ALL'),
   status: z.enum(['ALL', ...RENTAL_STATUSES]).optional().default('ALL'),
+  listingType: z.enum(['ALL', ...LISTING_TYPES]).optional().default('ALL'),
+  sellerType: z.enum(['ALL', ...SELLER_TYPES]).optional().default('ALL'),
+  moderationStatus: z.enum(['ALL', ...MODERATION_STATUSES]).optional().default('ALL'),
   collegeId: objectIdString.optional(),
   page: z.coerce.number().int().min(1).max(200).optional().default(1),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
 });
+
+export const adminModerateListingApprovalSchema = z
+  .object({
+    moderationStatus: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
+    reason: z.string().trim().max(500).optional().default(''),
+  })
+  .superRefine((val, ctx) => {
+    if ((val.moderationStatus === 'REJECTED' || val.moderationStatus === 'SUSPENDED') && val.reason.length < 5) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['reason'],
+        message: 'Provide a clear moderation reason (at least 5 characters) when rejecting or suspending a listing.',
+      });
+    }
+  });
 
 export const adminServicesQuerySchema = z.object({
   search: z.string().trim().max(80).optional().default(''),
@@ -163,7 +187,7 @@ export const adminModerateListingStatusSchema = z.object({
 
 export const adminTransactionsQuerySchema = z.object({
   tab: z
-    .enum(['bookings', 'serviceOrders', 'payments', 'depositHolds'])
+    .enum(['bookings', 'serviceOrders', 'purchaseOrders', 'payments', 'depositHolds'])
     .optional()
     .default('bookings'),
   provider: z.enum(['ALL', 'MOCK', 'RAZORPAY']).optional().default('ALL'),
@@ -222,6 +246,8 @@ export const updateAdminSettingsSchema = z
     rentalsEnabled: z.boolean().optional(),
     servicesEnabled: z.boolean().optional(),
     registrationEnabled: z.boolean().optional(),
+    marketplaceSalesEnabled: z.boolean().optional(),
+    collegeStoreEnabled: z.boolean().optional(),
   })
   .refine(
     (data) =>
@@ -230,7 +256,9 @@ export const updateAdminSettingsSchema = z
       data.maintenanceMode !== undefined ||
       data.rentalsEnabled !== undefined ||
       data.servicesEnabled !== undefined ||
-      data.registrationEnabled !== undefined,
+      data.registrationEnabled !== undefined ||
+      data.marketplaceSalesEnabled !== undefined ||
+      data.collegeStoreEnabled !== undefined,
     { message: 'Provide at least one setting field to update' }
   );
 

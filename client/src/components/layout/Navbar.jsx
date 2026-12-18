@@ -13,7 +13,10 @@ import { PageContainer } from './PageContainer.jsx';
 
 const BASE_NAV_LINKS = [
   { href: '/', label: 'Home' },
+  { href: '/buy', label: 'Buy' },
   { href: '/rentals', label: 'Rentals' },
+  { href: '/college-store', label: 'College Store' },
+  { href: '/sell', label: 'Sell' },
   { href: '/services', label: 'Services' },
 ];
 
@@ -60,6 +63,9 @@ export function Navbar() {
 
   const isRouteActive = (href) => {
     if (href === '/') return pathname === '/';
+    if (href === '/rentals') {
+      return pathname === '/rentals' || pathname.startsWith('/rentals/') || pathname === '/rent';
+    }
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 

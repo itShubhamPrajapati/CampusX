@@ -20,9 +20,34 @@ import { emitBookingDomainEvents } from '../../realtime/domainEvents.js';
 import { assertConsentNotWithdrawn } from '../privacy/consent.service.js';
 import { DPDP_PURPOSE_KEYS } from '../privacy/privacy.config.js';
 
-const SAFE_ITEM_POPULATE = 'title category condition pickupLocation status images';
+const SAFE_ITEM_POPULATE = 'title category condition pickupLocation status images sellerType listingType';
 const SAFE_USER_POPULATE = 'fullName department academicYear profileImage';
 const MAX_TRANSACTION_RETRIES = 4;
+
+function canManageBookingAsOwner(actorUser, booking) {
+  if (booking.sellerType === 'COLLEGE') {
+    if (actorUser.role === 'SUPER_ADMIN') return true;
+    if (actorUser.role === 'ADMIN') {
+      return (
+        Boolean(actorUser.collegeId) &&
+        Boolean(booking.collegeId) &&
+        String(actorUser.collegeId) === String(booking.collegeId?._id || booking.collegeId)
+      );
+    }
+    return false;
+  }
+  return String(booking.ownerId?._id || booking.ownerId) === String(actorUser.id);
+}
+
+function buildOwnerBookingQueryFilter(actorUser, bookingId) {
+  if (actorUser.role === 'SUPER_ADMIN') {
+    return { _id: bookingId, sellerType: 'COLLEGE' };
+  }
+  if (actorUser.role === 'ADMIN') {
+    return { _id: bookingId, sellerType: 'COLLEGE', collegeId: actorUser.collegeId || null };
+  }
+  return { _id: bookingId, ownerId: actorUser.id, sellerType: { $ne: 'COLLEGE' } };
+}
 
 export function computeBookingFingerprint({ itemId, startDate, endDate }) {
   return crypto
@@ -139,7 +164,7 @@ export async function createBooking(user, { itemId, startDate, endDate, idempote
   await verifyReplicaSetTransactionSupport();
 
   const preloadedItem = await RentalItem.findById(itemId).select(
-    '_id ownerId collegeId status minRentalDays maxRentalDays pricing depositPaise'
+    '_id ownerId collegeId status sellerType listingType moderationStatus minRentalDays maxRentalDays pricing depositPaise'
   );
 
   if (!preloadedItem) {
@@ -156,8 +181,27 @@ export async function createBooking(user, { itemId, startDate, endDate, idempote
     );
   }
 
-  if (String(preloadedItem.ownerId) === String(user.id)) {
+  if (
+    preloadedItem.sellerType !== 'COLLEGE' &&
+    String(preloadedItem.ownerId) === String(user.id)
+  ) {
     throw new ApiError(400, 'You cannot book your own rental listing.', 'SELF_BOOKING_NOT_ALLOWED');
+  }
+
+  if (!['RENT', 'SALE_AND_RENT'].includes(preloadedItem.listingType || 'RENT')) {
+    throw new ApiError(
+      400,
+      'This item is listed for sale only and cannot be booked for rental.',
+      'LISTING_NOT_RENTABLE'
+    );
+  }
+
+  if (preloadedItem.moderationStatus && preloadedItem.moderationStatus !== 'APPROVED') {
+    throw new ApiError(
+      403,
+      'This listing is not yet approved for rental bookings.',
+      'LISTING_NOT_APPROVED'
+    );
   }
 
   if (preloadedItem.status !== 'ACTIVE') {
@@ -241,6 +285,8 @@ export async function createBooking(user, { itemId, startDate, endDate, idempote
             {
               _id: item._id,
               status: 'ACTIVE',
+              moderationStatus: 'APPROVED',
+              listingType: { $in: ['RENT', 'SALE_AND_RENT'] },
               ...versionFilter,
             },
             {
@@ -299,6 +345,7 @@ export async function createBooking(user, { itemId, startDate, endDate, idempote
                 requestFingerprint,
                 itemId: lockedItem._id,
                 ownerId: lockedItem.ownerId,
+                sellerType: lockedItem.sellerType || 'STUDENT',
                 renterId: user.id,
                 collegeId: lockedItem.collegeId ?? null,
                 startAt: txDates.startAt,
@@ -414,8 +461,7 @@ export async function acceptBooking(ownerUser, bookingId) {
 
   const updated = await Booking.findOneAndUpdate(
     {
-      _id: bookingId,
-      ownerId: ownerUser.id,
+      ...buildOwnerBookingQueryFilter(ownerUser, bookingId),
       status: 'REQUESTED',
       holdExpiresAt: { $gt: now },
     },
@@ -430,12 +476,15 @@ export async function acceptBooking(ownerUser, bookingId) {
           fromStatus: 'REQUESTED',
           toStatus: 'ACCEPTED',
           actorId: ownerUser.id,
-          reason: 'Booking request accepted by owner',
+          reason:
+            ownerUser.role === 'ADMIN' || ownerUser.role === 'SUPER_ADMIN'
+              ? 'Booking request accepted by Official College Store admin'
+              : 'Booking request accepted by owner',
           changedAt: now,
         },
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (updated) {
@@ -443,7 +492,7 @@ export async function acceptBooking(ownerUser, bookingId) {
     await createAndEmitNotification({
       recipientId: populated.renterId,
       collegeId: populated.collegeId,
-      actorId: populated.ownerId,
+      actorId: ownerUser.id,
       type: NOTIFICATION_TYPE.RENTAL_BOOKING_ACCEPTED,
       title: 'Rental booking accepted',
       message: `Your booking request for "${populated.item?.title || 'the item'}" was accepted. Complete mock payment before the hold expires.`,
@@ -463,7 +512,7 @@ export async function acceptBooking(ownerUser, bookingId) {
     throw new ApiError(404, 'Booking not found.', 'BOOKING_NOT_FOUND');
   }
 
-  if (String(existing.ownerId) !== String(ownerUser.id)) {
+  if (!canManageBookingAsOwner(ownerUser, existing)) {
     throw new ApiError(403, 'Only the item owner can accept this booking.', 'NOT_BOOKING_OWNER');
   }
 
@@ -503,8 +552,7 @@ export async function rejectBooking(ownerUser, bookingId, { reason = '' } = {}) 
 
   const updated = await Booking.findOneAndUpdate(
     {
-      _id: bookingId,
-      ownerId: ownerUser.id,
+      ...buildOwnerBookingQueryFilter(ownerUser, bookingId),
       status: 'REQUESTED',
     },
     {
@@ -523,7 +571,7 @@ export async function rejectBooking(ownerUser, bookingId, { reason = '' } = {}) 
         },
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (updated) {
@@ -531,7 +579,7 @@ export async function rejectBooking(ownerUser, bookingId, { reason = '' } = {}) 
     await createAndEmitNotification({
       recipientId: populated.renterId,
       collegeId: populated.collegeId,
-      actorId: populated.ownerId,
+      actorId: ownerUser.id,
       type: NOTIFICATION_TYPE.RENTAL_BOOKING_REJECTED,
       title: 'Rental booking declined',
       message: `Your booking request for "${populated.item?.title || 'the item'}" was declined.`,
@@ -551,7 +599,7 @@ export async function rejectBooking(ownerUser, bookingId, { reason = '' } = {}) 
     throw new ApiError(404, 'Booking not found.', 'BOOKING_NOT_FOUND');
   }
 
-  if (String(existing.ownerId) !== String(ownerUser.id)) {
+  if (!canManageBookingAsOwner(ownerUser, existing)) {
     throw new ApiError(403, 'Only the item owner can reject this booking.', 'NOT_BOOKING_OWNER');
   }
 
@@ -723,9 +771,9 @@ export async function getBookingDetails(user, bookingId) {
   }
 
   const isRenter = String(booking.renterId?._id || booking.renterId) === String(user.id);
-  const isOwner = String(booking.ownerId?._id || booking.ownerId) === String(user.id);
+  const isOwnerOrCollegeAdmin = canManageBookingAsOwner(user, booking);
 
-  if (!isRenter && !isOwner) {
+  if (!isRenter && !isOwnerOrCollegeAdmin) {
     throw new ApiError(
       403,
       'You do not have permission to view this booking.',

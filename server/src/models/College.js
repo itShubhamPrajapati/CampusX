@@ -39,6 +39,18 @@ const collegeSchema = new mongoose.Schema(
       trim: true,
       default: 'Asia/Kolkata',
     },
+    storeName: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: '',
+    },
+    storeDescription: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: '',
+    },
   },
   {
     timestamps: true,

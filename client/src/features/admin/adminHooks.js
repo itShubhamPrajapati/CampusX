@@ -123,6 +123,18 @@ export function useModerateRentalStatusMutation() {
   });
 }
 
+export function useModerateRentalApprovalMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }) => adminApi.moderateRentalApproval(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-rentals'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-audit-logs'] });
+      queryClient.invalidateQueries({ queryKey: ['marketplace'] });
+    },
+  });
+}
+
 export function useAdminServicesQuery(params = {}, options = {}) {
   return useQuery({
     queryKey: ['admin-services', params],

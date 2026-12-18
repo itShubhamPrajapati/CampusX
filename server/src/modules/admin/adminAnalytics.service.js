@@ -2,6 +2,7 @@ import { Booking } from '../../models/Booking.js';
 import { DepositHold } from '../../models/DepositHold.js';
 import { Dispute } from '../../models/Dispute.js';
 import { Payment, PAID_PAYMENT_STATUSES } from '../../models/Payment.js';
+import { PurchaseOrder } from '../../models/PurchaseOrder.js';
 import { Refund } from '../../models/Refund.js';
 import { RentalItem } from '../../models/RentalItem.js';
 import { Report } from '../../models/Report.js';
@@ -130,6 +131,9 @@ export async function getOverviewAnalytics(adminUser, query) {
     paymentAgg,
     refundAgg,
     depositHeldAgg,
+    totalPurchaseOrders,
+    completedPurchaseOrders,
+    purchaseGrossAgg,
   ] = await Promise.all([
     User.countDocuments(studentMatch),
     User.countDocuments({ ...studentMatch, verificationStatus: 'VERIFIED' }),
@@ -199,6 +203,24 @@ export async function getOverviewAnalytics(adminUser, query) {
         },
       },
     ]),
+    PurchaseOrder.countDocuments(orderMatch),
+    PurchaseOrder.countDocuments({ ...orderMatch, orderStatus: 'COMPLETED' }),
+    PurchaseOrder.aggregate([
+      {
+        $match: {
+          ...orderMatch,
+          paymentStatus: 'PAID',
+          orderStatus: { $in: ['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'COMPLETED'] },
+        },
+      },
+      {
+        $group: {
+          _id: '$sellerType',
+          grossSalesPaise: { $sum: '$totalPaise' },
+          ordersCount: { $sum: 1 },
+        },
+      },
+    ]),
   ]);
 
   const mockStats = paymentAgg.find((p) => p._id === 'MOCK') || { totalVolumePaise: 0, totalCount: 0 };
@@ -211,6 +233,14 @@ export async function getOverviewAnalytics(adminUser, query) {
     (mockStats.totalVolumePaise || 0) + (rzpStats.totalVolumePaise || 0);
   const totalSimulatedCount = (mockStats.totalCount || 0) + (rzpStats.totalCount || 0);
   const depositSummary = depositHeldAgg[0] || { heldAmountPaise: 0, holdCount: 0 };
+  const collegeGrossStats = purchaseGrossAgg.find((p) => p._id === 'COLLEGE') || {
+    grossSalesPaise: 0,
+    ordersCount: 0,
+  };
+  const studentGrossStats = purchaseGrossAgg.find((p) => p._id === 'STUDENT') || {
+    grossSalesPaise: 0,
+    ordersCount: 0,
+  };
 
   return {
     scope: { isGlobal: scope.isGlobal, collegeId: scope.collegeIdStr },
@@ -231,6 +261,8 @@ export async function getOverviewAnalytics(adminUser, query) {
       completedBookings,
       totalServiceOrders,
       completedServiceOrders,
+      totalPurchaseOrders,
+      completedPurchaseOrders,
       openDisputes,
       openReports,
       totalReviews,
@@ -259,6 +291,10 @@ export async function getOverviewAnalytics(adminUser, query) {
       razorpayTestRefundCount: refundStats.refundCount || 0,
       simulatedActiveDepositHeldPaise: depositSummary.heldAmountPaise || 0,
       simulatedActiveDepositHoldCount: depositSummary.holdCount || 0,
+      collegeStoreGrossSalesPaise: collegeGrossStats.grossSalesPaise || 0,
+      collegeStorePaidOrders: collegeGrossStats.ordersCount || 0,
+      studentMarketplaceGrossSalesPaise: studentGrossStats.grossSalesPaise || 0,
+      studentMarketplacePaidOrders: studentGrossStats.ordersCount || 0,
     },
     metricDefinitions: ANALYTICS_METRIC_DEFINITIONS,
   };

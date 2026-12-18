@@ -7,6 +7,7 @@ export const REFUND_REASONS = [
   'DISPUTE_SETTLEMENT',
   'BOOKING_CANCELLATION',
   'SERVICE_ORDER_CANCELLATION',
+  'PURCHASE_CANCELLATION',
   'ADMIN_ADJUSTMENT',
 ];
 
@@ -23,7 +24,7 @@ const refundSchema = new Schema(
     },
     targetType: {
       type: String,
-      enum: ['BOOKING', 'SERVICE_ORDER'],
+      enum: ['BOOKING', 'SERVICE_ORDER', 'PURCHASE'],
       required: true,
     },
     bookingId: {
@@ -34,6 +35,11 @@ const refundSchema = new Schema(
     serviceOrderId: {
       type: Schema.Types.ObjectId,
       ref: 'ServiceOrder',
+      default: null,
+    },
+    purchaseOrderId: {
+      type: Schema.Types.ObjectId,
+      ref: 'PurchaseOrder',
       default: null,
     },
     disputeId: {
@@ -48,13 +54,13 @@ const refundSchema = new Schema(
     },
     provider: {
       type: String,
-      enum: ['RAZORPAY'],
+      enum: ['RAZORPAY', 'MOCK'],
       default: 'RAZORPAY',
       required: true,
     },
     providerEnvironment: {
       type: String,
-      enum: ['TEST'],
+      enum: ['TEST', 'MOCK'],
       default: 'TEST',
       required: true,
     },
@@ -155,6 +161,7 @@ export function sanitizeRefund(doc) {
     targetType: obj.targetType,
     bookingId: obj.bookingId ? String(obj.bookingId) : null,
     serviceOrderId: obj.serviceOrderId ? String(obj.serviceOrderId) : null,
+    purchaseOrderId: obj.purchaseOrderId ? String(obj.purchaseOrderId) : null,
     disputeId: obj.disputeId ? String(obj.disputeId) : null,
     collegeId: obj.collegeId ? String(obj.collegeId) : null,
     provider: obj.provider,

@@ -20,6 +20,7 @@ import { formatISTTimestamp, formatPaiseToINR } from '../utils/formatters.js';
 
 const TABS = [
   { key: 'bookings', label: 'Rental Bookings', dataset: 'bookings' },
+  { key: 'purchaseOrders', label: 'Purchase Orders', dataset: 'bookings' },
   { key: 'serviceOrders', label: 'Service Orders', dataset: 'service-orders' },
   { key: 'payments', label: 'Payments & Test Gateway', dataset: 'bookings' },
   { key: 'depositHolds', label: 'Virtual Deposit Holds', dataset: 'disputes' },
@@ -50,6 +51,16 @@ const STATUS_OPTIONS_BY_TAB = {
     'REJECTED',
     'CANCELLED',
     'EXPIRED',
+  ],
+  purchaseOrders: [
+    'PENDING_PAYMENT',
+    'CONFIRMED',
+    'PREPARING',
+    'READY_FOR_PICKUP',
+    'COMPLETED',
+    'CANCELLED',
+    'REFUND_PENDING',
+    'REFUNDED',
   ],
   payments: ['INITIATED', 'SUCCEEDED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED'],
   depositHolds: ['HELD', 'WITHHELD_PENDING_REVIEW', 'REFUNDED', 'PARTIALLY_REFUNDED', 'FORFEITED'],
@@ -350,6 +361,37 @@ export function AdminTransactions() {
                     </p>
                     <p className="text-[11px] text-neutral-400">
                       Simulated Service Total • {formatISTTimestamp(row.requestedAt)}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {tab === 'purchaseOrders' && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-brand-700">{row.orderNumber}</span>
+                      <Badge variant="info">{row.orderStatus}</Badge>
+                      <Badge variant="neutral">
+                        {row.sellerType === 'COLLEGE' ? 'Official Store' : 'Student Seller'}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 font-semibold text-neutral-900">
+                      {row.items?.[0]?.title || 'Purchase Item'} × {row.items?.[0]?.quantity || 1}
+                    </p>
+                    <p className="text-neutral-500">
+                      Buyer: {row.buyer?.fullName || '—'} • Seller:{' '}
+                      {row.sellerType === 'COLLEGE'
+                        ? row.storeNameSnapshot || 'Official College Store'
+                        : row.seller?.fullName || '—'}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-neutral-900">
+                      {formatPaiseToINR(row.totalPaise)}
+                    </p>
+                    <p className="text-[11px] text-neutral-400">
+                      Test Mode Total • {formatISTTimestamp(row.createdAt)}
                     </p>
                   </div>
                 </div>

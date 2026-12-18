@@ -211,27 +211,29 @@ export function BookingDetail() {
             </Button>
           )}
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            isLoading={ensureConversationMutation.isPending}
-            onClick={async () => {
-              try {
-                const res = await ensureConversationMutation.mutateAsync({
-                  contextType: 'BOOKING',
-                  bookingId: booking.id,
-                });
-                const convId = res?.data?.conversation?.id;
-                if (convId) navigate(`/dashboard/messages/${convId}`);
-              } catch (err) {
-                toast.error(err?.message || 'Unable to open chat.');
-              }
-            }}
-          >
-            <MessageSquare className="h-4 w-4" aria-hidden="true" />
-            Message {isOwner ? 'Renter' : 'Owner'}
-          </Button>
+          {booking.sellerType !== 'COLLEGE' && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              isLoading={ensureConversationMutation.isPending}
+              onClick={async () => {
+                try {
+                  const res = await ensureConversationMutation.mutateAsync({
+                    contextType: 'BOOKING',
+                    bookingId: booking.id,
+                  });
+                  const convId = res?.data?.conversation?.id;
+                  if (convId) navigate(`/dashboard/messages/${convId}`);
+                } catch (err) {
+                  toast.error(err?.message || 'Unable to open chat.');
+                }
+              }}
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              Message {isOwner ? 'Renter' : 'Owner'}
+            </Button>
+          )}
 
           {(isOwner ? booking.renter?.id : booking.owner?.id) && (
             <Button

@@ -11,6 +11,7 @@ export async function ensureConversation(req, res) {
     contextType: req.body.contextType,
     bookingId: req.body.bookingId,
     serviceOrderId: req.body.serviceOrderId,
+    purchaseOrderId: req.body.purchaseOrderId,
   });
   return sendSuccess(res, {
     statusCode: result.created ? 201 : 200,

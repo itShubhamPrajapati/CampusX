@@ -71,6 +71,11 @@ export const adminApi = {
     return response.data;
   },
 
+  async moderateRentalApproval(id, payload) {
+    const response = await api.patch(`/admin/rentals/${id}/moderation`, payload);
+    return response.data;
+  },
+
   async listServices(params = {}) {
     const response = await api.get('/admin/services', { params });
     return response.data;

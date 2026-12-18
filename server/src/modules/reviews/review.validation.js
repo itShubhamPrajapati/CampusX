@@ -22,6 +22,7 @@ export const createReviewSchema = z
     targetType: z.enum(REVIEW_TARGET_TYPES),
     bookingId: objectIdString.optional(),
     serviceOrderId: objectIdString.optional(),
+    purchaseOrderId: objectIdString.optional(),
     rating: z.coerce
       .number()
       .int('Rating must be a whole integer between 1 and 5')
@@ -43,11 +44,11 @@ export const createReviewSchema = z
           message: 'bookingId is required for a RENTAL_BOOKING review',
         });
       }
-      if (data.serviceOrderId) {
+      if (data.serviceOrderId || data.purchaseOrderId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['serviceOrderId'],
-          message: 'serviceOrderId must not be set for a RENTAL_BOOKING review',
+          path: ['bookingId'],
+          message: 'Only bookingId should be set for a RENTAL_BOOKING review',
         });
       }
     }
@@ -60,11 +61,28 @@ export const createReviewSchema = z
           message: 'serviceOrderId is required for a SERVICE_ORDER review',
         });
       }
-      if (data.bookingId) {
+      if (data.bookingId || data.purchaseOrderId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['bookingId'],
-          message: 'bookingId must not be set for a SERVICE_ORDER review',
+          path: ['serviceOrderId'],
+          message: 'Only serviceOrderId should be set for a SERVICE_ORDER review',
+        });
+      }
+    }
+
+    if (data.targetType === 'PURCHASE_ORDER') {
+      if (!data.purchaseOrderId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['purchaseOrderId'],
+          message: 'purchaseOrderId is required for a PURCHASE_ORDER review',
+        });
+      }
+      if (data.bookingId || data.serviceOrderId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['purchaseOrderId'],
+          message: 'Only purchaseOrderId should be set for a PURCHASE_ORDER review',
         });
       }
     }
@@ -88,4 +106,5 @@ export const reviewEligibilityQuerySchema = z.object({
   targetType: z.enum(REVIEW_TARGET_TYPES).optional(),
   bookingId: objectIdString.optional(),
   serviceOrderId: objectIdString.optional(),
+  purchaseOrderId: objectIdString.optional(),
 });

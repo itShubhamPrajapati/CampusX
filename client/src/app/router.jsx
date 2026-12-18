@@ -32,6 +32,7 @@ function lazyNamed(loader, exportName) {
 
 const AdminAnalytics = lazyNamed(() => import('../pages/AdminAnalytics.jsx'), 'AdminAnalytics');
 const AdminAuditLogs = lazyNamed(() => import('../pages/AdminAuditLogs.jsx'), 'AdminAuditLogs');
+const AdminCollegeStore = lazyNamed(() => import('../pages/AdminCollegeStore.jsx'), 'AdminCollegeStore');
 const AdminDashboard = lazyNamed(() => import('../pages/AdminDashboard.jsx'), 'AdminDashboard');
 const AdminDisputeDetail = lazyNamed(() => import('../pages/AdminDisputeDetail.jsx'), 'AdminDisputeDetail');
 const AdminDisputes = lazyNamed(() => import('../pages/AdminDisputes.jsx'), 'AdminDisputes');
@@ -45,6 +46,8 @@ const AdminUsers = lazyNamed(() => import('../pages/AdminUsers.jsx'), 'AdminUser
 const BookingCheckout = lazyNamed(() => import('../pages/BookingCheckout.jsx'), 'BookingCheckout');
 const BookingDetail = lazyNamed(() => import('../pages/BookingDetail.jsx'), 'BookingDetail');
 const BookingHandover = lazyNamed(() => import('../pages/BookingHandover.jsx'), 'BookingHandover');
+const BuyMarketplace = lazyNamed(() => import('../pages/BuyMarketplace.jsx'), 'BuyMarketplace');
+const CollegeStore = lazyNamed(() => import('../pages/CollegeStore.jsx'), 'CollegeStore');
 const CreateServiceListing = lazyNamed(() => import('../pages/CreateServiceListing.jsx'), 'CreateServiceListing');
 const Dashboard = lazyNamed(() => import('../pages/Dashboard.jsx'), 'Dashboard');
 const DisputeDetail = lazyNamed(() => import('../pages/DisputeDetail.jsx'), 'DisputeDetail');
@@ -56,6 +59,7 @@ const MessagesPage = lazyNamed(() => import('../pages/MessagesPage.jsx'), 'Messa
 const MyBookings = lazyNamed(() => import('../pages/MyBookings.jsx'), 'MyBookings');
 const MyDisputes = lazyNamed(() => import('../pages/MyDisputes.jsx'), 'MyDisputes');
 const MyListings = lazyNamed(() => import('../pages/MyListings.jsx'), 'MyListings');
+const MyMarketplace = lazyNamed(() => import('../pages/MyMarketplace.jsx'), 'MyMarketplace');
 const MyReviews = lazyNamed(() => import('../pages/MyReviews.jsx'), 'MyReviews');
 const MyServiceOrders = lazyNamed(() => import('../pages/MyServiceOrders.jsx'), 'MyServiceOrders');
 const MyServices = lazyNamed(() => import('../pages/MyServices.jsx'), 'MyServices');
@@ -63,10 +67,14 @@ const NotificationsPage = lazyNamed(() => import('../pages/NotificationsPage.jsx
 const AdminPrivacy = lazyNamed(() => import('../pages/AdminPrivacy.jsx'), 'AdminPrivacy');
 const PrivacyCenter = lazyNamed(() => import('../pages/PrivacyCenter.jsx'), 'PrivacyCenter');
 const PrivacyPolicy = lazyNamed(() => import('../pages/PrivacyPolicy.jsx'), 'PrivacyPolicy');
+const ProductDetail = lazyNamed(() => import('../pages/ProductDetail.jsx'), 'ProductDetail');
 const Profile = lazyNamed(() => import('../pages/Profile.jsx'), 'Profile');
 const PublicStudentProfile = lazyNamed(() => import('../pages/PublicStudentProfile.jsx'), 'PublicStudentProfile');
+const PurchaseCheckout = lazyNamed(() => import('../pages/PurchaseCheckout.jsx'), 'PurchaseCheckout');
+const PurchaseOrderDetail = lazyNamed(() => import('../pages/PurchaseOrderDetail.jsx'), 'PurchaseOrderDetail');
 const RentalDetail = lazyNamed(() => import('../pages/RentalDetail.jsx'), 'RentalDetail');
 const SecurityDeposits = lazyNamed(() => import('../pages/SecurityDeposits.jsx'), 'SecurityDeposits');
+const SellListingWizard = lazyNamed(() => import('../pages/SellListingWizard.jsx'), 'SellListingWizard');
 const ServiceDetail = lazyNamed(() => import('../pages/ServiceDetail.jsx'), 'ServiceDetail');
 const ServiceMarketplace = lazyNamed(() => import('../pages/ServiceMarketplace.jsx'), 'ServiceMarketplace');
 const ServiceOrderCheckout = lazyNamed(() => import('../pages/ServiceOrderCheckout.jsx'), 'ServiceOrderCheckout');
@@ -88,7 +96,19 @@ export const routes = [
       { path: 'forgot-password', element: <ForgotPassword /> },
       { path: 'reset-password', element: <ResetPassword /> },
       { path: 'privacy', element: <PrivacyPolicy /> },
+      { path: 'buy', element: <BuyMarketplace /> },
+      { path: 'rent', element: <RentalMarketplace /> },
       { path: 'rentals', element: <RentalMarketplace /> },
+      { path: 'college-store', element: <CollegeStore /> },
+      { path: 'products/:id', element: <ProductDetail /> },
+      {
+        path: 'sell',
+        element: (
+          <VerifiedStudentRoute>
+            <SellListingWizard />
+          </VerifiedStudentRoute>
+        ),
+      },
       {
         path: 'rentals/:id',
         element: (
@@ -150,6 +170,9 @@ export const routes = [
     ),
     children: [
       { index: true, element: <Dashboard /> },
+      { path: 'marketplace', element: <MyMarketplace /> },
+      { path: 'purchase-orders/:id', element: <PurchaseOrderDetail /> },
+      { path: 'purchase-orders/:id/checkout', element: <PurchaseCheckout /> },
       { path: 'listings', element: <MyListings /> },
       { path: 'listings/new', element: <CreateRentalListing /> },
       { path: 'listings/:id/edit', element: <EditRentalListing /> },
@@ -186,6 +209,7 @@ export const routes = [
     ),
     children: [
       { index: true, element: <AdminDashboard /> },
+      { path: 'college-store', element: <AdminCollegeStore /> },
       { path: 'analytics', element: <AdminAnalytics /> },
       { path: 'marketplace', element: <AdminMarketplace /> },
       { path: 'users', element: <AdminUsers /> },

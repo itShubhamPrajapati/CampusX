@@ -1,5 +1,7 @@
 import { Booking } from '../../models/Booking.js';
 import { OPEN_PAYMENT_STATUSES, Payment } from '../../models/Payment.js';
+import { PurchaseOrder } from '../../models/PurchaseOrder.js';
+import { RentalItem } from '../../models/RentalItem.js';
 import { ServiceOrder } from '../../models/ServiceOrder.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { localDateToUtcMidnight, utcDateToLocalDateString } from '../../utils/dateHelpers.js';
@@ -396,6 +398,216 @@ export async function failServiceOrderPaymentInTx({
     targetType: 'SERVICE_ORDER',
     payment: failedPayment || payment,
     serviceOrder: revertedOrder || serviceOrder,
+    idempotent: false,
+  };
+}
+
+/**
+ * Atomically transitions an open purchase payment -> SUCCEEDED,
+ * confirms PurchaseOrder -> CONFIRMED & paymentStatus -> PAID,
+ * finalizes RentalItem reservedQuantity -> soldQuantity,
+ * cancels competing open payment attempts, and queues buyer/seller notifications.
+ */
+export async function confirmPurchasePaymentInTx({
+  session,
+  payment,
+  purchaseOrder,
+  actorId = null,
+  providerPaymentId,
+  providerStatus = '',
+  paymentMethod = payment.paymentMethod,
+  receiptNumber = '',
+  checkoutSignatureVerified = false,
+  reasonText,
+  now = new Date(),
+}) {
+  const updatedPayment = await Payment.findOneAndUpdate(
+    { _id: payment._id, status: { $in: OPEN_PAYMENT_STATUSES } },
+    {
+      $set: {
+        status: 'SUCCEEDED',
+        providerPaymentId: providerPaymentId || payment.providerPaymentId,
+        providerStatus: providerStatus || payment.providerStatus || 'captured',
+        paymentMethod: paymentMethod || payment.paymentMethod,
+        checkoutSignatureVerified:
+          Boolean(checkoutSignatureVerified) || Boolean(payment.checkoutSignatureVerified),
+        receiptNumber: receiptNumber || payment.receiptNumber || payment.orderReceipt || '',
+        capturedAt: payment.capturedAt || now,
+        completedAt: now,
+        failureCode: '',
+        failureDescription: '',
+        failureReason: '',
+      },
+    },
+    { returnDocument: 'after', session }
+  );
+
+  if (!updatedPayment) {
+    throw new ApiError(
+      409,
+      'Payment changed concurrently during confirmation.',
+      'PAYMENT_CONCURRENT_MODIFICATION'
+    );
+  }
+
+  const confirmedOrder = await PurchaseOrder.findOneAndUpdate(
+    {
+      _id: purchaseOrder._id,
+      orderStatus: 'PENDING_PAYMENT',
+      $or: [{ reservationExpiresAt: null }, { reservationExpiresAt: { $gt: now } }],
+    },
+    {
+      $set: {
+        orderStatus: 'CONFIRMED',
+        paymentStatus: 'PAID',
+        paidAt: now,
+        reservationExpiresAt: null,
+      },
+      $push: {
+        statusHistory: {
+          fromStatus: purchaseOrder.orderStatus,
+          toStatus: 'CONFIRMED',
+          actorId,
+          reason: reasonText,
+          changedAt: now,
+        },
+      },
+    },
+    { returnDocument: 'after', session }
+  );
+
+  if (!confirmedOrder) {
+    throw new ApiError(
+      409,
+      'Purchase order could not be confirmed due to concurrent state or reservation expiry.',
+      'PURCHASE_ORDER_CONFIRMATION_CONFLICT'
+    );
+  }
+
+  for (const item of confirmedOrder.items || []) {
+    const stockUpdated = await RentalItem.findOneAndUpdate(
+      { _id: item.listingId, reservedQuantity: { $gte: item.quantity } },
+      { $inc: { reservedQuantity: -item.quantity, soldQuantity: item.quantity } },
+      { returnDocument: 'after', session }
+    );
+    if (!stockUpdated) {
+      throw new ApiError(
+        409,
+        `Inventory reservation for "${item.title}" could not be finalized.`,
+        'INVENTORY_FINALIZATION_CONFLICT'
+      );
+    }
+  }
+
+  await Payment.updateMany(
+    {
+      purchaseOrderId: purchaseOrder._id,
+      _id: { $ne: payment._id },
+      status: { $in: OPEN_PAYMENT_STATUSES },
+    },
+    { $set: { status: 'CANCELLED', cancelledAt: now } },
+    { session }
+  );
+
+  const isRazorpay = updatedPayment.provider === 'RAZORPAY';
+  const modeLabel = isRazorpay ? 'Razorpay Test Mode' : 'Simulated';
+  const firstTitle = confirmedOrder.items?.[0]?.title || 'your item';
+
+  const [buyerNotif, sellerNotif] = await Promise.all([
+    createNotification({
+      recipientId: confirmedOrder.buyerId,
+      collegeId: confirmedOrder.collegeId,
+      actorId: confirmedOrder.buyerId,
+      type: NOTIFICATION_TYPE.PURCHASE_PAYMENT_CONFIRMED,
+      title: 'Purchase payment confirmed',
+      message: `${modeLabel} payment confirmed for "${firstTitle}" (${confirmedOrder.orderNumber}). Coordinate campus pickup next.`,
+      entityType: 'PURCHASE_ORDER',
+      entityId: confirmedOrder._id,
+      idempotencyKey: `purchase_payment_confirmed:${confirmedOrder._id.toString()}:${confirmedOrder.buyerId.toString()}`,
+      session,
+    }),
+    createNotification({
+      recipientId: confirmedOrder.sellerId,
+      collegeId: confirmedOrder.collegeId,
+      actorId: confirmedOrder.buyerId,
+      type: NOTIFICATION_TYPE.ITEM_SOLD,
+      title: 'Item sold — prepare for campus pickup',
+      message: `${modeLabel} payment confirmed for order ${confirmedOrder.orderNumber} ("${firstTitle}").`,
+      entityType: 'PURCHASE_ORDER',
+      entityId: confirmedOrder._id,
+      idempotencyKey: `item_sold:${confirmedOrder._id.toString()}:${confirmedOrder.sellerId.toString()}`,
+      session,
+    }),
+  ]);
+
+  return {
+    targetType: 'PURCHASE',
+    payment: updatedPayment,
+    purchaseOrder: confirmedOrder,
+    idempotent: false,
+    notifications: [
+      ...(buyerNotif.created ? [buyerNotif.notification] : []),
+      ...(sellerNotif.created ? [sellerNotif.notification] : []),
+    ],
+  };
+}
+
+export async function failPurchasePaymentInTx({
+  session,
+  payment,
+  purchaseOrder,
+  actorId = null,
+  providerPaymentId = null,
+  providerStatus = 'failed',
+  failureCode = '',
+  failureDescription = '',
+  failureReason = '',
+  reasonText = '',
+  now = new Date(),
+}) {
+  const failedPayment = await Payment.findOneAndUpdate(
+    { _id: payment._id, status: { $in: OPEN_PAYMENT_STATUSES } },
+    {
+      $set: {
+        status: 'FAILED',
+        ...(providerPaymentId ? { providerPaymentId } : {}),
+        providerStatus,
+        failureCode,
+        failureDescription,
+        failureReason: failureReason || failureDescription || 'Purchase payment failed.',
+        failedAt: now,
+      },
+    },
+    { returnDocument: 'after', session }
+  );
+
+  const updatedOrder = await PurchaseOrder.findOneAndUpdate(
+    {
+      _id: purchaseOrder._id,
+      orderStatus: 'PENDING_PAYMENT',
+      $or: [{ reservationExpiresAt: null }, { reservationExpiresAt: { $gt: now } }],
+    },
+    {
+      $set: { paymentStatus: 'FAILED' },
+      $push: {
+        statusHistory: {
+          fromStatus: 'PENDING_PAYMENT',
+          toStatus: 'PENDING_PAYMENT',
+          actorId,
+          reason:
+            reasonText ||
+            `Purchase payment failed (${failureReason || failureDescription}); inventory reservation remains open for retry`,
+          changedAt: now,
+        },
+      },
+    },
+    { returnDocument: 'after', session }
+  );
+
+  return {
+    targetType: 'PURCHASE',
+    payment: failedPayment || payment,
+    purchaseOrder: updatedOrder || purchaseOrder,
     idempotent: false,
   };
 }

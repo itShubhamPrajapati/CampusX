@@ -10,6 +10,15 @@ export const paymentApi = {
     return res.data;
   },
 
+  async initiatePurchaseCheckout(purchaseOrderId, { paymentMethod, idempotencyKey } = {}) {
+    const config = idempotencyKey
+      ? { headers: { 'Idempotency-Key': idempotencyKey } }
+      : undefined;
+    const body = paymentMethod ? { paymentMethod } : {};
+    const res = await api.post(`/purchase-orders/${purchaseOrderId}/checkout`, body, config);
+    return res.data;
+  },
+
   async mockComplete(paymentId, { outcome, failureReason = '' }) {
     const res = await api.post(`/payments/${paymentId}/mock-complete`, {
       outcome,
