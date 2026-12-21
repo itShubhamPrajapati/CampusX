@@ -32,21 +32,41 @@
   h2,
   h3,
   h4 {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.02em;
   }
 }
 
 @layer components {
   .cx-surface {
-    @apply rounded-xl border border-outline bg-surface shadow-card;
+    @apply rounded-2xl border border-outline bg-surface shadow-card;
+  }
+
+  .cx-card-interactive {
+    @apply rounded-2xl border border-outline bg-surface shadow-card transition-all duration-state-change ease-button-feedback hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-elevated;
   }
 
   .cx-glass {
-    @apply border border-outline bg-surface/85 backdrop-blur-md;
+    @apply border border-outline/90 bg-surface/85 backdrop-blur-md;
   }
 
   .cx-glass-dark {
     @apply border border-on-secondary/15 bg-secondary/90 backdrop-blur-md;
+  }
+
+  .cx-shimmer {
+    background: linear-gradient(90deg, #f2f2f2 25%, #e7e7e7 50%, #f2f2f2 75%);
+    background-size: 200% 100%;
+    animation: cxShimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes cxShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
   }
 }
 

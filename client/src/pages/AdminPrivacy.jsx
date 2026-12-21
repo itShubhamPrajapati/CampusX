@@ -379,7 +379,7 @@ export function AdminPrivacy() {
                       type="button"
                       size="sm"
                       variant="primary"
-                      loading={legalHoldMutation.isPending}
+                      isLoading={legalHoldMutation.isPending}
                       onClick={() => handleToggleLegalHold(true)}
                     >
                       Place Hold
@@ -388,7 +388,7 @@ export function AdminPrivacy() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      loading={legalHoldMutation.isPending}
+                      isLoading={legalHoldMutation.isPending}
                       onClick={() => handleToggleLegalHold(false)}
                     >
                       Release
@@ -427,7 +427,7 @@ export function AdminPrivacy() {
                               type="button"
                               size="sm"
                               variant="primary"
-                              loading={reviewRequestMutation.isPending}
+                              isLoading={reviewRequestMutation.isPending}
                               onClick={() => handleReviewRequest(r, 'EXECUTE_ERASURE')}
                             >
                               Execute Erasure / Anonymize
@@ -438,7 +438,7 @@ export function AdminPrivacy() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            loading={reviewRequestMutation.isPending}
+                            isLoading={reviewRequestMutation.isPending}
                             onClick={() => handleReviewRequest(r, 'COMPLETE')}
                           >
                             Mark Completed
@@ -487,7 +487,7 @@ export function AdminPrivacy() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      loading={updateGrievanceMutation.isPending}
+                      isLoading={updateGrievanceMutation.isPending}
                       onClick={() => handleUpdateGrievance(g, 'ACKNOWLEDGED')}
                     >
                       Acknowledge
@@ -498,7 +498,7 @@ export function AdminPrivacy() {
                       type="button"
                       size="sm"
                       variant="primary"
-                      loading={updateGrievanceMutation.isPending}
+                      isLoading={updateGrievanceMutation.isPending}
                       onClick={() => handleUpdateGrievance(g, 'RESOLVED')}
                     >
                       Resolve
@@ -587,7 +587,7 @@ export function AdminPrivacy() {
                     placeholder="Describe scope, affected data categories, and immediate containment taken."
                   />
                 </FormField>
-                <Button type="submit" variant="primary" size="sm" loading={createIncidentMutation.isPending}>
+                <Button type="submit" variant="primary" size="sm" isLoading={createIncidentMutation.isPending}>
                   Create Breach Incident
                 </Button>
               </form>
@@ -616,7 +616,7 @@ export function AdminPrivacy() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          loading={updateIncidentMutation.isPending}
+                          isLoading={updateIncidentMutation.isPending}
                           onClick={() => handleApproveIncidentDispatch(inc)}
                         >
                           Approve Manual Notification Dispatch
@@ -659,7 +659,7 @@ export function AdminPrivacy() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      loading={runRetentionMutation.isPending}
+                      isLoading={runRetentionMutation.isPending}
                       onClick={() => handleRunRetention(true)}
                     >
                       <Play className="h-4 w-4" aria-hidden="true" />
@@ -669,7 +669,7 @@ export function AdminPrivacy() {
                       type="button"
                       size="sm"
                       variant="primary"
-                      loading={runRetentionMutation.isPending}
+                      isLoading={runRetentionMutation.isPending}
                       onClick={() => handleRunRetention(false)}
                     >
                       Execute Retention Purge

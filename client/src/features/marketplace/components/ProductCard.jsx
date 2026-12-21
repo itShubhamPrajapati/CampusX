@@ -1,6 +1,7 @@
 import { ArrowRight, Building2, MapPin, Package, ShieldCheck, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
+import { StockBadge } from '../../../components/ui/StockBadge.jsx';
 import { formatPaiseToINR, resolveMediaUrl } from '../../../utils/formatters.js';
 import {
   formatCategoryLabel,
@@ -17,7 +18,7 @@ export function ProductCard({ item, preferenceMode = 'all' }) {
   const isSoldOut = offersSale && availableQty <= 0;
 
   return (
-    <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-outline bg-surface shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50">
+    <article className="cx-card-interactive group flex h-full min-w-0 flex-col overflow-hidden">
       <Link
         to={`/products/${item.id}`}
         className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b border-outline bg-background p-3 sm:p-4"
@@ -93,18 +94,11 @@ export function ProductCard({ item, preferenceMode = 'all' }) {
 
           <div className="mt-3 space-y-1 tabular-nums">
             {offersSale && Number.isInteger(item.salePricePaise) && (
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-lg font-extrabold tracking-tight text-on-surface">
                   {formatPaiseToINR(item.salePricePaise, { compactWholeRupees: true })}
                 </span>
-                <span
-                  className={[
-                    'text-[11px] font-semibold uppercase tracking-wider',
-                    isSoldOut ? 'text-secondary-text line-through' : 'text-secondary-text',
-                  ].join(' ')}
-                >
-                  {isSoldOut ? 'Out of Stock' : `${availableQty} in stock`}
-                </span>
+                <StockBadge availableQuantity={availableQty} />
               </div>
             )}
 

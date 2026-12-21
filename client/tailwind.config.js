@@ -67,9 +67,9 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['Inter', 'system-ui', 'sans-serif'],
-        headline: ['Inter', 'system-ui', 'sans-serif'],
-        title: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+        headline: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+        title: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
         body: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         label: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['Source Code Pro', 'ui-monospace', 'SFMono-Regular', 'monospace'],
@@ -78,9 +78,9 @@ export default {
         card: '0.75rem',
       },
       boxShadow: {
-        card: '0 1px 2px 0 rgb(0 0 0 / 0.04)',
-        elevated: '0 8px 24px -4px rgb(0 0 0 / 0.08), 0 2px 6px -1px rgb(0 0 0 / 0.04)',
-        modal: '0 16px 40px -8px rgb(0 0 0 / 0.14)',
+        card: '0 1px 2px 0 rgb(0 0 0 / 0.04), 0 1px 3px 0 rgb(0 0 0 / 0.02)',
+        elevated: '0 10px 30px -6px rgb(0 0 0 / 0.08), 0 2px 8px -2px rgb(0 0 0 / 0.04)',
+        modal: '0 20px 50px -12px rgb(0 0 0 / 0.18)',
       },
       transitionDuration: {
         'state-change': '150ms',

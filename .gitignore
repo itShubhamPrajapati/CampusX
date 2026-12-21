@@ -55,3 +55,6 @@ Thumbs.db
 .vscode/
 !.vscode/extensions.json
 
+# Local visual QA screenshot artifacts
+qa-artifacts/
+

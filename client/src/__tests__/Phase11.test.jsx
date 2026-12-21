@@ -530,8 +530,8 @@ describe('Phase 11 Product Refinement, Admin Fixes, Security Hardening & Respons
 
   it('removes dev diagnostic wording on Home, uses 320px-safe NotificationBell width, and toggles mobile chat view', async () => {
     renderRoute(['/'], null);
-    expect(screen.getByText(/QR Handover & Peer Reviews/i)).toBeInTheDocument();
-    expect(screen.getByText(/Simulated Deposit Ledger/i)).toBeInTheDocument();
+    expect(screen.getByText(/QR Handover & Campus Review/i)).toBeInTheDocument();
+    expect(screen.getByText(/Auditable Deposit Ledger/i)).toBeInTheDocument();
     expect(screen.queryByText(/Live check against/i)).not.toBeInTheDocument();
 
     cleanup();

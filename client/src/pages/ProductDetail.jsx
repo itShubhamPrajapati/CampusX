@@ -21,6 +21,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
+import { StockBadge } from '../components/ui/StockBadge.jsx';
 import {
   useCreatePurchaseOrder,
   useProductDetails,
@@ -170,7 +171,7 @@ export function ProductDetail() {
   }
 
   return (
-    <div className="bg-background py-8 sm:py-10">
+    <div className="bg-background py-8 pb-24 sm:py-10 lg:pb-10">
       <PageContainer>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Button as={Link} to={offersSale ? '/buy' : '/rent'} variant="ghost" size="sm">
@@ -288,9 +289,7 @@ export function ProductDetail() {
                         {formatPaiseToINR(item.salePricePaise, { compactWholeRupees: true })}
                       </p>
                     </div>
-                    <Badge variant={isSoldOut ? 'neutral' : 'dark'}>
-                      {isSoldOut ? 'Out of Stock' : `${availableQty} Available`}
-                    </Badge>
+                    <StockBadge availableQuantity={availableQty} />
                   </div>
 
                   {!isSoldOut && !isOwner && (
@@ -462,10 +461,59 @@ export function ProductDetail() {
                   <p className="text-secondary-text">{item.pickupInstructions}</p>
                 )}
               </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-outline pt-3 text-[11px] font-medium text-secondary-text">
+                <span className="rounded-lg bg-background px-2 py-1.5 text-center">Verified Campus</span>
+                <span className="rounded-lg bg-background px-2 py-1.5 text-center">Test Mode Safe</span>
+                <span className="rounded-lg bg-background px-2 py-1.5 text-center">On-Campus Pickup</span>
+              </div>
             </div>
           </div>
         </div>
       </PageContainer>
+
+      {/* Sticky Mobile Action Bar (non-overlapping due to pb-24) */}
+      {!isOwner && (effectiveMode === 'BUY' && offersSale && !isSoldOut ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-outline bg-surface/95 px-4 py-3 shadow-modal backdrop-blur-md lg:hidden">
+          <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+            <div className="min-w-0 tabular-nums">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-text">
+                Total ({quantity})
+              </p>
+              <p className="text-lg font-extrabold text-on-surface">
+                {formatPaiseToINR(item.salePricePaise * quantity, { compactWholeRupees: true })}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              isLoading={createOrderMutation.isPending}
+              onClick={handleBuyNow}
+            >
+              <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+              Buy Now
+            </Button>
+          </div>
+        </div>
+      ) : offersRent ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-outline bg-surface/95 px-4 py-3 shadow-modal backdrop-blur-md lg:hidden">
+          <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+            <div className="min-w-0 tabular-nums">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-text">
+                Rental Rate
+              </p>
+              <p className="text-lg font-extrabold text-on-surface">
+                {formatPaiseToINR(item.pricing?.perDayPaise, { compactWholeRupees: true })}/day
+              </p>
+            </div>
+            <Button as={Link} to={`/rentals/${item.id}`} variant="primary" size="md">
+              Book Rental
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      ) : null)}
     </div>
   );
 }

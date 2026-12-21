@@ -284,7 +284,7 @@ export function PrivacyCenter() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button as={Link} to="/privacy" variant="outline" size="sm">
             View Full Notice
           </Button>
@@ -292,7 +292,7 @@ export function PrivacyCenter() {
             type="button"
             variant="primary"
             size="sm"
-            loading={isExporting}
+            isLoading={isExporting}
             onClick={handleDownloadExport}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
@@ -446,7 +446,7 @@ export function PrivacyCenter() {
                       type="button"
                       size="sm"
                       variant={isGranted ? 'outline' : 'primary'}
-                      loading={
+                      isLoading={
                         saveConsentsMutation.isPending || withdrawConsentMutation.isPending
                       }
                       onClick={() => handleConsentToggle(purpose)}
@@ -485,7 +485,7 @@ export function PrivacyCenter() {
                 type="button"
                 variant="primary"
                 size="sm"
-                loading={isExporting}
+                isLoading={isExporting}
                 onClick={handleDownloadExport}
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
@@ -495,7 +495,7 @@ export function PrivacyCenter() {
                 type="button"
                 variant="outline"
                 size="sm"
-                loading={createRequestMutation.isPending}
+                isLoading={createRequestMutation.isPending}
                 onClick={handleLogAccessRequest}
               >
                 Log Formal Access Request
@@ -532,7 +532,7 @@ export function PrivacyCenter() {
                 placeholder="Explain inaccurate or outdated fields to update."
               />
             </FormField>
-            <Button type="submit" variant="primary" size="sm" loading={createRequestMutation.isPending}>
+            <Button type="submit" variant="primary" size="sm" isLoading={createRequestMutation.isPending}>
               Submit &amp; Apply Correction
             </Button>
           </form>
@@ -559,7 +559,7 @@ export function PrivacyCenter() {
                 placeholder="Describe what non-mandatory records you want erased or anonymized."
               />
             </FormField>
-            <Button type="submit" variant="outline" size="sm" loading={createRequestMutation.isPending}>
+            <Button type="submit" variant="outline" size="sm" isLoading={createRequestMutation.isPending}>
               Submit Erasure Request
             </Button>
           </form>
@@ -659,7 +659,7 @@ export function PrivacyCenter() {
               type="submit"
               variant="primary"
               size="sm"
-              loading={upsertNominationMutation.isPending}
+              isLoading={upsertNominationMutation.isPending}
             >
               Save Nominee
             </Button>
@@ -668,7 +668,7 @@ export function PrivacyCenter() {
                 type="button"
                 variant="outline"
                 size="sm"
-                loading={revokeNominationMutation.isPending}
+                isLoading={revokeNominationMutation.isPending}
                 onClick={handleRevokeNomination}
               >
                 Revoke Nominee
@@ -723,7 +723,7 @@ export function PrivacyCenter() {
                 placeholder="Provide dates, feature affected, and resolution requested."
               />
             </FormField>
-            <Button type="submit" variant="primary" size="sm" loading={createGrievanceMutation.isPending}>
+            <Button type="submit" variant="primary" size="sm" isLoading={createGrievanceMutation.isPending}>
               Submit Grievance
             </Button>
           </form>
@@ -851,7 +851,7 @@ export function PrivacyCenter() {
               variant="danger"
               size="sm"
               disabled={!confirmDeleteChecked}
-              loading={accountDeletionMutation.isPending}
+              isLoading={accountDeletionMutation.isPending}
               onClick={handleConfirmAccountDeletion}
             >
               Confirm Account Deletion
