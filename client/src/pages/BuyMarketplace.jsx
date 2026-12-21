@@ -3,6 +3,8 @@ import { PlusCircle, Search, ShieldCheck, ShoppingBag, SlidersHorizontal, Store,
 import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { SkeletonGrid } from '../components/ui/Skeleton.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -118,34 +120,27 @@ export function BuyMarketplace() {
   return (
     <div className="bg-background py-8 sm:py-10">
       <PageContainer>
-        <div className="flex flex-col gap-4 border-b border-outline pb-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-outline bg-surface px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-on-surface">
-              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-              CampusX Hybrid Marketplace — Buy
-            </span>
-            <h1 className="font-headline text-2xl font-extrabold tracking-tight text-on-surface sm:text-4xl">
-              Buy Peer Gear &amp; Official College Essentials
-            </h1>
-            <p className="max-w-2xl text-sm text-secondary-text">
-              Shop verified second-hand textbooks, calculators, and tech from campus students alongside
-              brand-new gear directly from your Official College Store.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button as={Link} to="/college-store" variant="outline" size="sm">
-              <Store className="h-4 w-4" aria-hidden="true" />
-              College Store
-            </Button>
-            {isVerifiedStudent && (
-              <Button as={Link} to="/sell" variant="primary" size="sm">
-                <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                Sell an Item
+        <PageHeader
+          eyebrow="CampusX Hybrid Marketplace — Buy"
+          eyebrowIcon={ShoppingBag}
+          eyebrowVariant="outline"
+          title="Buy Peer Gear & Official College Essentials"
+          description="Shop verified second-hand textbooks, calculators, and tech from campus students alongside brand-new gear directly from your Official College Store."
+          actions={
+            <>
+              <Button as={Link} to="/college-store" variant="outline" size="sm">
+                <Store className="h-4 w-4" aria-hidden="true" />
+                College Store
               </Button>
-            )}
-          </div>
-        </div>
+              {isVerifiedStudent && (
+                <Button as={Link} to="/sell" variant="primary" size="sm">
+                  <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                  Sell an Item
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {/* Search & Seller Switch Toolbar */}
         <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-outline bg-surface p-4 shadow-card lg:flex-row lg:items-center lg:justify-between">
@@ -226,7 +221,7 @@ export function BuyMarketplace() {
 
           <main className="min-w-0 lg:col-span-9">
             {productsQuery.isLoading ? (
-              <Spinner fullHeight label="Loading campus items for sale..." />
+              <SkeletonGrid count={6} columnsClass="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" />
             ) : productsQuery.isError ? (
               <ErrorState
                 title="Could Not Load Products"

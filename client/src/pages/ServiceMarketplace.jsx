@@ -188,7 +188,7 @@ export function ServiceMarketplace() {
                 <>
                   <Button as={Link} to="/profile/services" variant="outline" className="w-full sm:w-auto">
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    Become a Service Provider
+                    Provider Profile
                   </Button>
                   <Button as={Link} to="/dashboard/services/new" variant="primary" className="w-full sm:w-auto">
                     <PlusCircle className="h-4 w-4" aria-hidden="true" />
@@ -366,25 +366,24 @@ export function ServiceMarketplace() {
             </div>
           </div>
 
-          {/* Become a Provider CTA */}
-          <section className="flex flex-col items-start justify-between gap-4 rounded-xl border border-outline bg-surface p-6 shadow-card sm:flex-row sm:items-center sm:p-8">
+          {/* Provider Onboarding CTA (single clear action, no duplication) */}
+          <section className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-primary bg-primary p-6 text-on-primary shadow-card sm:flex-row sm:items-center sm:p-7">
             <div className="space-y-1">
-              <h3 className="font-display text-xl font-bold text-on-surface">
-                Have design, editing, formatting, or coding skills?
+              <h3 className="font-display text-lg font-bold text-white sm:text-xl">
+                Turn design, editing, formatting, or coding skills into campus income.
               </h3>
-              <p className="text-sm text-secondary-text">
-                Build your campus provider profile, upload portfolio samples, and post legitimate
-                student services.
+              <p className="text-xs leading-relaxed text-white/75 sm:text-sm">
+                Upload portfolio samples and build a verified student provider profile.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button as={Link} to="/profile/services" variant="outline">
-                Set Up Provider Profile
-              </Button>
-              <Button as={Link} to="/dashboard/services/new" variant="primary">
-                Create Service Listing
-              </Button>
-            </div>
+            <Button
+              as={Link}
+              to="/profile/services"
+              variant="outline"
+              className="shrink-0 border-white bg-white text-black hover:bg-white/90"
+            >
+              Set Up Provider Profile
+            </Button>
           </section>
         </div>
       )}

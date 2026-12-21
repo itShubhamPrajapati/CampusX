@@ -17,8 +17,8 @@ export function Footer() {
               </span>
             </Link>
             <p className="mt-2 max-w-xs text-xs leading-relaxed text-secondary-text sm:mt-3 sm:text-sm">
-              College-exclusive peer-to-peer equipment rental and student micro-service
-              marketplace.
+              College-exclusive hybrid marketplace to buy used gear, shop the Official College
+              Store, rent equipment, and book student micro-services.
             </p>
           </div>
 
@@ -27,17 +27,32 @@ export function Footer() {
               <p className="font-semibold text-on-surface">Marketplace</p>
               <ul className="space-y-1 text-secondary-text sm:space-y-1.5">
                 <li>
-                  <Link to="/rentals" className="inline-block py-0.5 hover:text-primary">
+                  <Link to="/buy" className="inline-block py-0.5 transition-colors hover:text-primary">
+                    Buy Products
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/rentals" className="inline-block py-0.5 transition-colors hover:text-primary">
                     Rental Items
                   </Link>
                 </li>
                 <li>
-                  <Link to="/services" className="inline-block py-0.5 hover:text-primary">
-                    Micro-Services
+                  <Link to="/college-store" className="inline-block py-0.5 transition-colors hover:text-primary">
+                    Official College Store
                   </Link>
                 </li>
                 <li>
-                  <Link to="/dashboard" className="inline-block py-0.5 hover:text-primary">
+                  <Link to="/sell" className="inline-block py-0.5 transition-colors hover:text-primary">
+                    Sell an Item
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/services" className="inline-block py-0.5 transition-colors hover:text-primary">
+                    CampusX Skills
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/dashboard" className="inline-block py-0.5 transition-colors hover:text-primary">
                     Student Dashboard
                   </Link>
                 </li>
@@ -90,7 +105,7 @@ export function Footer() {
         </div>
 
         <div className="mt-5 flex flex-col items-start justify-between gap-1.5 border-t border-outline pt-4 text-xs text-secondary-text sm:flex-row sm:items-center md:mt-8 md:pt-6">
-          <p>© {new Date().getFullYear()} CampusX — Rent. Share. Earn. Connect.</p>
+          <p>© {new Date().getFullYear()} CampusX — Rent. Buy. Sell. Share. Earn. Connect.</p>
           <p>Verified Campus Network • Timezone Display: Asia/Kolkata</p>
         </div>
       </PageContainer>

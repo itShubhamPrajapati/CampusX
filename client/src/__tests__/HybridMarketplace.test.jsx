@@ -186,7 +186,10 @@ describe('CampusX Hybrid E-Commerce Frontend Suite', () => {
   it('renders unified hybrid navigation and Home search + tagline', async () => {
     renderRoute('/');
     expect(
-      await screen.findByText(/Rent\. Buy\. Sell\. Share\. Earn\. Connect\./i)
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /Rent\. Buy\. Sell\. Share\. Earn\. Connect\./i,
+      })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Open navigation menu/i }));
     expect(screen.getAllByRole('link', { name: /^Buy$/i }).length).toBeGreaterThan(0);

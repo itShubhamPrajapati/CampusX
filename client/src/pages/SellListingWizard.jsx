@@ -20,6 +20,7 @@ export function SellListingWizard() {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const [form, setForm] = useState({
@@ -86,9 +87,14 @@ export function SellListingWizard() {
     }
   }
 
-  async function handleImageUpload(e) {
-    const files = Array.from(e.target.files || []);
-    if (!files.length || !draft?.id) return;
+  async function uploadFiles(rawFiles) {
+    const files = Array.from(rawFiles || []).filter((f) => f.type?.startsWith('image/'));
+    if (!files.length || !draft?.id) {
+      if (rawFiles?.length && !files.length) {
+        toast.error('Only image files (JPEG, PNG, WebP) can be uploaded.');
+      }
+      return;
+    }
     setUploading(true);
     try {
       const res = await marketplaceApi.uploadListingImages(draft.id, files);
@@ -98,8 +104,18 @@ export function SellListingWizard() {
       toast.error(err?.message || 'Image upload failed.');
     } finally {
       setUploading(false);
-      e.target.value = '';
     }
+  }
+
+  async function handleImageUpload(e) {
+    await uploadFiles(e.target.files);
+    e.target.value = '';
+  }
+
+  async function handleDrop(e) {
+    e.preventDefault();
+    setDragActive(false);
+    await uploadFiles(e.dataTransfer?.files);
   }
 
   async function handleRemoveImage(imageId) {
@@ -486,13 +502,24 @@ export function SellListingWizard() {
 
           <Step title="Photos" description="1–5 product images">
             <div className="space-y-4 py-2">
-              <div className="rounded-xl border border-dashed border-outline bg-background p-6 text-center">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={handleDrop}
+                className={[
+                  'rounded-2xl border-2 border-dashed p-6 text-center transition-colors',
+                  dragActive ? 'border-primary bg-secondary-container/60' : 'border-outline bg-background',
+                ].join(' ')}
+              >
                 <ImagePlus className="mx-auto h-8 w-8 text-secondary-text" aria-hidden="true" />
                 <p className="mt-2 text-sm font-bold text-on-surface">
-                  Upload Real Photos of Your Product (1–5)
+                  Drag &amp; Drop or Select Product Photos (1–5)
                 </p>
                 <p className="mt-1 text-xs text-secondary-text">
-                  Clear photos improve approval speed and buyer trust.
+                  JPEG, PNG, or WebP up to 5 MB each. Clear photos speed up admin approval.
                 </p>
                 <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-on-primary">
                   <Upload className="h-4 w-4" aria-hidden="true" />
@@ -556,13 +583,43 @@ export function SellListingWizard() {
 
           <Step title="Submit" description="Final review">
             <div className="space-y-4 py-2">
-              <div className="rounded-xl border border-outline bg-background p-4 text-sm">
-                <h3 className="font-display font-bold text-on-surface">{draft?.title || form.title}</h3>
-                <p className="mt-1 text-xs text-secondary-text">
-                  {draft?.category} • {draft?.condition} • {draft?.listingType} •{' '}
-                  {draft?.images?.length || 0} photo(s)
-                </p>
-                <p className="mt-2 text-xs text-on-surface/85">{draft?.description}</p>
+              <div className="overflow-hidden rounded-2xl border border-outline bg-background">
+                {draft?.images?.[0] && (
+                  <div className="flex aspect-[16/9] items-center justify-center border-b border-outline bg-surface p-4">
+                    <img
+                      src={resolveMediaUrl(draft.images[0].url)}
+                      alt={draft?.title || form.title}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                )}
+                <div className="space-y-2 p-5 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-primary">
+                      Preview Listing
+                    </span>
+                    <span className="rounded-full border border-outline bg-surface px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface">
+                      {draft?.listingType || form.listingType}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-on-surface">
+                    {draft?.title || form.title}
+                  </h3>
+                  <p className="text-xs font-medium text-secondary-text">
+                    {draft?.category || form.category} • {draft?.condition || form.condition} • Qty{' '}
+                    {draft?.stockQuantity ?? form.stockQuantity} • {draft?.images?.length || 0} photo(s)
+                  </p>
+                  <div className="flex flex-wrap gap-3 text-xs font-bold tabular-nums text-on-surface">
+                    {offersSale && form.salePriceRupees && <span>Sale: ₹{form.salePriceRupees}</span>}
+                    {offersRent && form.perDayRupees && <span>Rent: ₹{form.perDayRupees}/day</span>}
+                  </div>
+                  <p className="text-xs leading-relaxed text-on-surface/85">
+                    {draft?.description || form.description}
+                  </p>
+                  <p className="text-[11px] text-secondary-text">
+                    Pickup: {draft?.pickupLocation || form.pickupLocation}
+                  </p>
+                </div>
               </div>
 
               <div className="flex justify-between pt-2">

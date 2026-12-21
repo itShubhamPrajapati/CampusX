@@ -8,9 +8,9 @@ import {
   Database,
   Eye,
   RefreshCw,
-  ScrollText,
   Settings,
   ShieldAlert,
+  Store,
   TrendingUp,
   UserCheck,
   Users,
@@ -23,7 +23,6 @@ import { Button } from '../components/ui/Button.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
-import GlassIcons from '../components/ui/GlassIcons.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { authApi } from '../features/auth/authApi.js';
@@ -135,87 +134,7 @@ export function AdminDashboard() {
         </Button>
       </div>
 
-      {/* Quick Campus Actions (Admin Modules) */}
-      <section className="cx-surface min-w-0 overflow-x-clip p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-4">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold text-on-surface">Quick Campus Actions</h2>
-            <p className="mt-1 text-xs text-secondary-text">
-              Jump straight to college analytics, student directory, disputes, and governance settings.
-            </p>
-          </div>
-        </div>
-        <div className="mt-4">
-          <GlassIcons
-            linkComponent={Link}
-            items={[
-              {
-                id: 'admin-analytics',
-                to: '/admin/analytics',
-                icon: <BarChart3 aria-hidden="true" />,
-                color: 'obsidian',
-                label: 'Analytics',
-              },
-              {
-                id: 'admin-marketplace',
-                to: '/admin/marketplace',
-                icon: <TrendingUp aria-hidden="true" />,
-                color: 'charcoal',
-                label: 'Trends',
-              },
-              {
-                id: 'admin-users',
-                to: '/admin/users',
-                icon: <Users aria-hidden="true" />,
-                color: 'graphite',
-                label: 'Students',
-              },
-              {
-                id: 'admin-disputes',
-                to: '/admin/disputes',
-                icon: <ShieldAlert aria-hidden="true" />,
-                color: 'slate',
-                label: 'Disputes',
-              },
-              {
-                id: 'admin-audit-logs',
-                to: '/admin/audit-logs',
-                icon: <ScrollText aria-hidden="true" />,
-                color: 'obsidian',
-                label: 'Audit Logs',
-              },
-              {
-                id: 'admin-settings',
-                to: '/admin/settings',
-                icon: <Settings aria-hidden="true" />,
-                color: 'charcoal',
-                label: 'Settings',
-              },
-            ]}
-            size={72}
-            gap={40}
-            columns={6}
-            roundness={0.55}
-            refraction={0.75}
-            bevel={0.6}
-            dispersion={0}
-            frost={0.25}
-            shine={0.85}
-            tint="#e5e5e5"
-            tintOpacity={0.22}
-            iconColor="#ffffff"
-            plate="tilt"
-            tilt={22}
-            hover="lift"
-            parallax={1}
-            labels="always"
-            intro={false}
-            theme="light"
-          />
-        </div>
-      </section>
-
-      {/* Live Overview KPIs */}
+      {/* Live Overview KPIs — Data-First Executive Strip */}
       {overviewQuery.isLoading ? (
         <Spinner label="Loading live platform metrics..." />
       ) : overviewQuery.isError ? (
@@ -232,7 +151,7 @@ export function AdminDashboard() {
               comparisons={overviewQuery.data.data.periodComparisons}
             />
             {overviewQuery.data.data.simulatedFinanceSummary && (
-              <div className="rounded-xl border border-info/25 bg-info-container px-4 py-2.5 text-xs tabular-nums text-on-info-container">
+              <div className="rounded-xl border border-outline bg-surface px-4 py-2.5 text-xs tabular-nums text-on-surface shadow-card">
                 <strong>{overviewQuery.data.data.simulatedFinanceSummary.disclaimer}</strong>{' '}
                 Simulated Volume:{' '}
                 <strong>
@@ -247,6 +166,39 @@ export function AdminDashboard() {
           </div>
         )
       )}
+
+      {/* Quick Admin Shortcuts — Balanced Single Row */}
+      <section className="cx-surface min-w-0 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3">
+          <h2 className="font-title text-sm font-bold uppercase tracking-wider text-secondary-text">
+            Quick Admin Workspaces
+          </h2>
+        </div>
+        <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { to: '/admin/college-store', icon: Store, label: 'College Store', meta: 'Inventory' },
+            { to: '/admin/analytics', icon: BarChart3, label: 'Analytics', meta: 'Reports' },
+            { to: '/admin/marketplace', icon: TrendingUp, label: 'Trends', meta: 'Insights' },
+            { to: '/admin/users', icon: Users, label: 'Students', meta: 'Directory' },
+            { to: '/admin/disputes', icon: ShieldAlert, label: 'Disputes', meta: 'Review' },
+            { to: '/admin/settings', icon: Settings, label: 'Settings', meta: 'Platform' },
+          ].map(({ to, icon: ShortcutIcon, label, meta }) => (
+            <Link
+              key={label}
+              to={to}
+              className="group flex min-w-0 items-center gap-3 rounded-xl border border-outline bg-background p-3 transition-all duration-state-change hover:-translate-y-0.5 hover:border-primary hover:bg-surface hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-outline bg-surface text-on-surface transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-on-primary">
+                <ShortcutIcon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-on-surface">{label}</p>
+                <p className="truncate text-[11px] text-secondary-text">{meta}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {/* Verification Queue */}
       <div className="cx-surface p-5 sm:p-6">

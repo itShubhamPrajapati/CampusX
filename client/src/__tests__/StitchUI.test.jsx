@@ -146,7 +146,12 @@ describe('Stitch Design System UI Components & Responsive Layouts', () => {
 
   it('renders Landing showcase hero and Student Dashboard mobile quick navigation bar cleanly', async () => {
     const { unmount } = renderStitchRoute('/', null);
-    expect(await screen.findByText(/CampusX — Rent\. Share\. Earn\. Connect\./i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /CampusX — Rent\. Buy\. Sell\. Share\. Earn\. Connect\./i,
+      })
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Browse Rentals/i })).toBeInTheDocument();
     unmount();
 

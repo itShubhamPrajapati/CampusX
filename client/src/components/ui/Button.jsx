@@ -3,15 +3,15 @@ import { Loader2 } from 'lucide-react';
 
 const VARIANT_CLASSES = {
   primary:
-    'bg-primary text-on-primary hover:bg-secondary/90 focus-visible:ring-primary shadow-card active:scale-[0.99]',
+    'bg-primary text-on-primary hover:bg-secondary/90 hover:shadow-elevated focus-visible:ring-primary shadow-card active:scale-[0.985]',
   secondary:
-    'bg-secondary-container text-on-secondary-container border border-outline hover:bg-outline focus-visible:ring-primary',
+    'bg-secondary-container text-on-secondary-container border border-outline hover:bg-outline focus-visible:ring-primary active:scale-[0.985]',
   outline:
-    'border border-outline bg-surface text-on-surface hover:bg-surface-container-low hover:border-outline-variant focus-visible:ring-primary',
+    'border border-outline bg-surface text-on-surface hover:bg-surface-container-low hover:border-primary/40 focus-visible:ring-primary active:scale-[0.985]',
   ghost:
-    'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:ring-outline-variant',
+    'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:ring-outline-variant active:scale-[0.985]',
   danger:
-    'bg-primary text-on-primary border border-primary hover:bg-secondary/90 focus-visible:ring-primary shadow-card',
+    'bg-primary text-on-primary border border-primary hover:bg-secondary/90 focus-visible:ring-primary shadow-card active:scale-[0.985]',
 };
 
 const SIZE_CLASSES = {

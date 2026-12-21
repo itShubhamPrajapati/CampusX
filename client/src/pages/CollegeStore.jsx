@@ -5,6 +5,7 @@ import { PageContainer } from '../components/layout/PageContainer.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
+import { SkeletonGrid } from '../components/ui/Skeleton.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { ProductCard } from '../features/marketplace/components/ProductCard.jsx';
@@ -233,7 +234,7 @@ export function CollegeStore() {
         {/* Store Catalog */}
         <div className="mt-6">
           {productsQuery.isLoading ? (
-            <Spinner fullHeight label="Loading Official College Store..." />
+            <SkeletonGrid count={8} columnsClass="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" />
           ) : productsQuery.isError ? (
             <ErrorState
               title="Store Temporarily Unavailable"

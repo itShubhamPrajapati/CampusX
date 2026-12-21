@@ -121,11 +121,11 @@ export function AdminStatsGrid({ snapshot, comparisons = {} }) {
       {cards.map(({ label, value, icon: Icon, comparison }) => (
         <div
           key={label}
-          className="rounded-xl border border-outline bg-surface p-4 transition-colors hover:border-primary/35"
+          className="cx-surface group p-4 transition-all duration-state-change hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-elevated"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-secondary-text">{label}</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-container text-primary">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-outline bg-background text-primary transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-on-primary">
               <Icon className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
