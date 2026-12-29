@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Database,
   Eye,
+  History,
   RefreshCw,
   Settings,
   ShieldAlert,
@@ -28,6 +29,7 @@ import { Spinner } from '../components/ui/Spinner.jsx';
 import { authApi } from '../features/auth/authApi.js';
 import { rejectReasonSchema } from '../features/auth/authSchemas.js';
 import { formatAcademicYear } from '../features/auth/authUtils.js';
+import { adminApi } from '../features/admin/adminApi.js';
 import { useAdminOverviewAnalyticsQuery } from '../features/admin/adminHooks.js';
 import { AdminStatsGrid } from '../features/admin/components/AdminStatsGrid.jsx';
 import { useApiReadiness } from '../hooks/useApiHealth.js';
@@ -53,6 +55,16 @@ export function AdminDashboard() {
   const verificationsQuery = useQuery({
     queryKey: ['admin-verifications', statusFilter, page],
     queryFn: () => authApi.listAdminVerifications({ status: statusFilter, page, limit: 15 }),
+  });
+
+  const recentAuditQuery = useQuery({
+    queryKey: ['admin-audit-logs', 'overview-recent'],
+    queryFn: async () => {
+      if (typeof adminApi.listAuditLogs !== 'function') return null;
+      const res = await adminApi.listAuditLogs({ page: 1, limit: 5 });
+      return res ?? null;
+    },
+    retry: false,
   });
 
   const detailQuery = useQuery({
@@ -105,6 +117,7 @@ export function AdminDashboard() {
     readiness.refetch();
     verificationsQuery.refetch();
     overviewQuery.refetch();
+    recentAuditQuery.refetch();
   }
 
   function handleRejectSubmit(values) {
@@ -115,6 +128,7 @@ export function AdminDashboard() {
   const verifications = verificationsQuery.data?.data?.verifications || [];
   const queuePagination = verificationsQuery.data?.meta || { page: 1, totalPages: 1 };
   const selectedDetail = detailQuery.data?.data?.verification;
+  const recentLogs = recentAuditQuery.data?.data?.logs || recentAuditQuery.data?.data?.items || [];
 
   return (
     <div className="cx-enter space-y-6">
@@ -414,6 +428,55 @@ export function AdminDashboard() {
           </div>
         )}
       </div>
+
+      {/* Recent Admin Activity (real AuditLog entries only) */}
+      <section className="cx-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3">
+          <div className="flex items-center gap-2">
+            <History className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h2 className="font-display text-base font-bold text-on-surface">
+              Recent Admin Activity
+            </h2>
+          </div>
+          <Link
+            to="/admin/audit-logs"
+            className="text-xs font-semibold text-on-surface underline-offset-4 hover:underline"
+          >
+            View Audit Logs
+          </Link>
+        </div>
+
+        <div className="mt-3.5">
+          {recentAuditQuery.isLoading ? (
+            <Spinner label="Loading recent admin activity..." />
+          ) : recentLogs.length === 0 ? (
+            <p className="text-xs text-secondary-text">
+              No recent administrative audit events recorded in this scope.
+            </p>
+          ) : (
+            <ul className="divide-y divide-outline">
+              {recentLogs.map((entry) => (
+                <li
+                  key={entry.id || entry._id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-on-surface">
+                      {String(entry.action || 'ACTIVITY').replace(/_/g, ' ')}
+                    </span>
+                    {entry.reason && (
+                      <span className="ml-2 text-secondary-text">— {entry.reason}</span>
+                    )}
+                  </div>
+                  <span className="shrink-0 tabular-nums text-secondary-text">
+                    {formatISTTimestamp(entry.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
       {/* System Diagnostics (Collapsed by default) */}
       <details className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-card">

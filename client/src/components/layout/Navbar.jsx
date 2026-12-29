@@ -5,7 +5,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getPostAuthRoute, getVerificationBadgeMeta } from '../../features/auth/authUtils.js';
 import { NotificationBell } from '../../features/notifications/NotificationBell.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
-import { ApiHealthBadge } from '../common/ApiHealthBadge.jsx';
 import { Badge } from '../ui/Badge.jsx';
 import { Button } from '../ui/Button.jsx';
 import PillNav from '../ui/PillNav.jsx';
@@ -148,10 +147,6 @@ export function Navbar() {
 
             {/* Right Utility Capsule */}
             <div className="flex shrink-0 items-center gap-1.5 md:gap-2 md:rounded-full md:border md:border-outline md:bg-surface/80 md:px-2.5 md:py-1.5 md:shadow-card md:backdrop-blur-md">
-              <div className="hidden xl:block">
-                <ApiHealthBadge />
-              </div>
-
               {isAuthenticated ? (
                 <>
                   <NotificationBell popoverClassName="-right-12 md:right-0" />

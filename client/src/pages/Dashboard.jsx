@@ -18,6 +18,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { DashboardStatCard } from '../components/ui/DashboardStatCard.jsx';
 import { SkeletonBox } from '../components/ui/Skeleton.jsx';
 import { formatAcademicYear } from '../features/auth/authUtils.js';
+import { formatReadableDate } from '../features/bookings/bookingDateUtils.js';
 import {
   useMyBookingsQuery,
   useReceivedBookingsQuery,
@@ -36,11 +37,11 @@ import { useAuth } from '../hooks/useAuth.js';
 import { formatPaiseToINR } from '../utils/formatters.js';
 
 const QUICK_ACTIONS = [
-  { to: '/sell', icon: Tag, label: 'Sell an Item', meta: 'Used gear' },
-  { to: '/dashboard/listings/new', icon: PlusCircle, label: 'Add Item', meta: 'List for rent' },
+  { to: '/sell', icon: Tag, label: 'Sell Second-Hand Item', meta: 'Used gear' },
+  { to: '/dashboard/listings/new', icon: PlusCircle, label: 'List for Rent', meta: 'Rental listing' },
   { to: '/buy', icon: ShoppingBag, label: 'Browse Products', meta: 'Peer deals' },
   { to: '/college-store', icon: Store, label: 'College Store', meta: 'New stock' },
-  { to: '/dashboard/services/new', icon: Briefcase, label: 'Post Skill', meta: 'Micro-service' },
+  { to: '/dashboard/services/new', icon: Briefcase, label: 'Post a Service', meta: 'CampusX Skills' },
   { to: '/dashboard/messages', icon: MessageSquare, label: 'Messages', meta: 'Order chats' },
 ];
 
@@ -109,7 +110,7 @@ export function Dashboard() {
   const incomingCount = extractCount(incomingBookingsQuery, 'bookings');
   const pendingApprovalCount = summary?.pendingApprovalCount ?? summary?.pendingApproval ?? 0;
 
-  const kpiCards = [
+  const primaryKpiCards = [
     {
       label: 'My Bookings',
       value: extractCount(myBookingsQuery, 'bookings'),
@@ -135,6 +136,9 @@ export function Dashboard() {
       icon: Inbox,
       helper: 'Rental requests',
     },
+  ];
+
+  const secondaryKpiCards = [
     {
       label: 'Service Orders',
       value: extractCount(myOrdersQuery, 'orders'),
@@ -197,14 +201,30 @@ export function Dashboard() {
         </div>
       </section>
 
-      {/* Live Workspace Metrics */}
-      <section
-        aria-label="Workspace metrics"
-        className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
-      >
-        {kpiCards.map((card) => (
-          <DashboardStatCard key={card.label} {...card} />
-        ))}
+      {/* Live Workspace Metrics — 4 Primary + 2 Compact Secondary */}
+      <section aria-label="Workspace metrics" className="min-w-0 space-y-3">
+        <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
+          {primaryKpiCards.map((card) => (
+            <DashboardStatCard key={card.label} {...card} />
+          ))}
+        </div>
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:max-w-lg">
+          {secondaryKpiCards.map(({ label, value, to, icon: SecIcon }) => (
+            <Link
+              key={label}
+              to={to}
+              className="cx-surface flex items-center justify-between gap-2.5 px-4 py-3 transition-colors hover:border-primary/40"
+            >
+              <span className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-secondary-text">
+                <SecIcon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">{label}</span>
+              </span>
+              <span className="font-display text-lg font-extrabold tabular-nums text-on-surface">
+                {value === null ? '…' : value}
+              </span>
+            </Link>
+          ))}
+        </div>
       </section>
 
       {/* Quick Campus Actions — Crisp Single-Row Grid (zero orphan wraps) */}
@@ -339,7 +359,7 @@ export function Dashboard() {
                       {booking.itemSnapshot?.title || booking.rentalItemId?.title || booking.bookingNumber}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] tabular-nums text-secondary-text">
-                      {booking.startDate} → {booking.endDate}
+                      {formatReadableDate(booking.startDate)} → {formatReadableDate(booking.endDate)}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">

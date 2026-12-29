@@ -10,6 +10,7 @@ import {
   useCurrentPrivacyNoticeQuery,
   usePrivacyNoticeHistoryQuery,
 } from '../features/privacy/privacyHooks.js';
+import { getConfiguredPrivacyContactEmail } from '../features/privacy/privacyLabels.js';
 import { formatISTTimestamp } from '../utils/formatters.js';
 
 export function PrivacyPolicy() {
@@ -92,9 +93,26 @@ export function PrivacyPolicy() {
               </strong>{' '}
               ({activeNotice?.dataFiduciaryContact?.role || 'Grievance Officer'})
             </p>
-            <p className="font-mono text-xs text-on-surface">
-              {activeNotice?.dataFiduciaryContact?.email || 'privacy@campusx.local'}
-            </p>
+            {(() => {
+              const contactEmail = getConfiguredPrivacyContactEmail(
+                activeNotice?.dataFiduciaryContact?.email
+              );
+              return contactEmail ? (
+                <p className="font-mono text-xs text-on-surface">{contactEmail}</p>
+              ) : (
+                <p className="rounded-lg border border-outline bg-background px-3 py-2 text-xs text-secondary-text">
+                  Direct email contact is not yet configured for this environment. Please sign in
+                  and submit a grievance from the{' '}
+                  <Link
+                    to="/dashboard/privacy"
+                    className="font-semibold text-on-surface underline underline-offset-2"
+                  >
+                    Student Privacy Center
+                  </Link>
+                  .
+                </p>
+              );
+            })()}
             <p className="text-xs text-secondary-text">
               Published Grievance SLA: up to{' '}
               <strong className="tabular-nums text-on-surface">

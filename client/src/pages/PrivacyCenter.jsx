@@ -33,16 +33,36 @@ import {
   useUpsertNominationMutation,
   useWithdrawConsentMutation,
 } from '../features/privacy/privacyHooks.js';
+import {
+  formatAgeVerificationLabel,
+  getConfiguredPrivacyContactEmail,
+  getPrivacyStatusGuidance,
+} from '../features/privacy/privacyLabels.js';
 import { formatISTTimestamp } from '../utils/formatters.js';
 
-const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'consents', label: 'Consents' },
-  { id: 'rights', label: 'Access & Correction' },
-  { id: 'deletion', label: 'Erasure & Deletion' },
-  { id: 'nomination', label: 'Nomination (Sec 14)' },
-  { id: 'grievances', label: 'Grievances' },
-  { id: 'history', label: 'History & Notices' },
+const TAB_GROUPS = [
+  {
+    label: 'Overview & Consents',
+    tabs: [
+      { id: 'overview', label: 'Overview' },
+      { id: 'consents', label: 'Consents' },
+    ],
+  },
+  {
+    label: 'Data Rights',
+    tabs: [
+      { id: 'rights', label: 'Access & Correction' },
+      { id: 'deletion', label: 'Erasure & Deletion' },
+      { id: 'nomination', label: 'Nomination (Sec 14)' },
+    ],
+  },
+  {
+    label: 'Requests & Notices',
+    tabs: [
+      { id: 'grievances', label: 'Grievances' },
+      { id: 'history', label: 'History & Notices' },
+    ],
+  },
 ];
 
 const GRIEVANCE_CATEGORY_OPTIONS = [
@@ -322,24 +342,33 @@ export function PrivacyCenter() {
       <div
         role="tablist"
         aria-label="Privacy Center sections"
-        className="flex flex-wrap gap-2 border-b border-outline pb-3"
+        className="grid gap-3 border-b border-outline pb-4 md:grid-cols-3"
       >
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            role="tab"
-            type="button"
-            aria-selected={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={[
-              'min-h-[38px] rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-              activeTab === tab.id
-                ? 'bg-primary text-on-primary'
-                : 'border border-outline bg-surface text-on-surface hover:bg-background',
-            ].join(' ')}
-          >
-            {tab.label}
-          </button>
+        {TAB_GROUPS.map((group) => (
+          <div key={group.label} className="space-y-1.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">
+              {group.label}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {group.tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={activeTab === tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={[
+                    'min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                    activeTab === tab.id
+                      ? 'bg-primary text-on-primary'
+                      : 'border border-outline bg-surface text-on-surface hover:bg-background',
+                  ].join(' ')}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
 
@@ -366,13 +395,25 @@ export function PrivacyCenter() {
               <div className="flex justify-between gap-2">
                 <dt className="text-secondary-text">Age Declaration</dt>
                 <dd className="font-semibold text-on-surface">
-                  {user?.ageDeclaration?.ageVerificationStatus || 'UNDECLARED'}
+                  {formatAgeVerificationLabel(user?.ageDeclaration?.ageVerificationStatus)}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-secondary-text">Grievance Officer</dt>
-                <dd className="font-mono text-on-surface">
-                  {notice?.dataFiduciaryContact?.email || 'privacy@campusx.local'}
+                <dd className="text-right text-on-surface">
+                  {getConfiguredPrivacyContactEmail(notice?.dataFiduciaryContact?.email) ? (
+                    <span className="font-mono">
+                      {getConfiguredPrivacyContactEmail(notice?.dataFiduciaryContact?.email)}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('grievances')}
+                      className="font-semibold underline underline-offset-2 hover:text-primary"
+                    >
+                      Not configured — use Grievances tab
+                    </button>
+                  )}
                 </dd>
               </div>
             </dl>
@@ -391,8 +432,8 @@ export function PrivacyCenter() {
             <p className="text-xs text-secondary-text">
               <strong className="text-on-surface">Feature Status:</strong>{' '}
               {features?.childrenModeEnabled
-                ? 'Under-18 Verifiable Parental Consent workflow enabled for review.'
-                : 'Under-18 parental consent workflow is disabled (DPDP_CHILDREN_MODE_ENABLED=false) pending formal Indian legal counsel verification of Rules 10-11.'}
+                ? 'Under-18 verifiable parental consent workflow is enabled for review.'
+                : 'Under-18 parental consent enrollment is currently paused pending legal review. Existing under-18 privacy protections remain active.'}
             </p>
           </div>
         </div>
@@ -747,6 +788,9 @@ export function PrivacyCenter() {
                   <p className="text-secondary-text">{g.description}</p>
                   <p className="tabular-nums text-secondary-text">
                     Due by: {formatISTTimestamp(g.dueAt)} (SLA {g.slaDays}d)
+                  </p>
+                  <p className="text-[11px] font-medium text-on-surface-variant">
+                    Next step: {getPrivacyStatusGuidance(g.status)}
                   </p>
                   {g.resolutionSummary && (
                     <p className="rounded border border-outline bg-background p-2 text-on-surface">

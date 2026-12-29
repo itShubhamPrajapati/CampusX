@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, Package, PauseCircle, RotateCcw } from 'lucide-react';
+import { Archive, ImageOff, Package, PauseCircle, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -14,12 +14,16 @@ import {
 import { AdminCollegeSelect } from '../features/admin/components/AdminCollegeSelect.jsx';
 import { CsvExportButton } from '../features/admin/components/CsvExportButton.jsx';
 import { ModerationStatusBadge } from '../features/marketplace/components/PurchaseOrderStatusBadge.jsx';
-import { MARKETPLACE_CATEGORY_OPTIONS } from '../features/marketplace/marketplaceSchemas.js';
-import { formatPaiseToINR } from '../utils/formatters.js';
+import {
+  formatListingTypeLabel,
+  MARKETPLACE_CATEGORY_OPTIONS,
+} from '../features/marketplace/marketplaceSchemas.js';
+import { formatPaiseToINR, resolveMediaUrl } from '../utils/formatters.js';
 
 export function AdminListings() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('ALL');
+  const [listingType, setListingType] = useState('ALL');
   const [status, setStatus] = useState('ALL');
   const [moderationStatus, setModerationStatus] = useState('ALL');
   const [sellerType, setSellerType] = useState('ALL');
@@ -28,10 +32,12 @@ export function AdminListings() {
   const [moderatingItem, setModeratingItem] = useState(null);
   const [reason, setReason] = useState('');
   const [confirmArchiveItem, setConfirmArchiveItem] = useState(null);
+  const [failedThumbIds, setFailedThumbIds] = useState({});
 
   const listQuery = useAdminRentalsQuery({
     search,
     category,
+    listingType,
     status,
     moderationStatus,
     sellerType,
@@ -93,16 +99,16 @@ export function AdminListings() {
       <div className="cx-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-extrabold text-on-surface">
-            Rental Catalog Moderation
+            Marketplace Listing Moderation
           </h1>
           <p className="mt-1 text-sm text-secondary-text">
-            Pause, restore, or permanently archive non-compliant listings while protecting active bookings.
+            Review sale, rent, and hybrid listings from students and the Official College Store.
           </p>
         </div>
 
         <CsvExportButton
           dataset="rentals"
-          label="Export Rentals CSV"
+          label="Export Listings CSV"
           params={collegeId ? { collegeId } : {}}
         />
       </div>
@@ -135,6 +141,21 @@ export function AdminListings() {
               {opt.label}
             </option>
           ))}
+        </select>
+
+        <select
+          aria-label="Listing type filter"
+          value={listingType}
+          onChange={(e) => {
+            setListingType(e.target.value);
+            setPage(1);
+          }}
+          className="min-h-[38px] rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700"
+        >
+          <option value="ALL">All Types</option>
+          <option value="SALE">For Sale</option>
+          <option value="RENT">For Rent</option>
+          <option value="SALE_AND_RENT">Buy or Rent</option>
         </select>
 
         <select
@@ -193,6 +214,7 @@ export function AdminListings() {
 
         {(search ||
           category !== 'ALL' ||
+          listingType !== 'ALL' ||
           moderationStatus !== 'ALL' ||
           sellerType !== 'ALL' ||
           status !== 'ALL' ||
@@ -204,6 +226,7 @@ export function AdminListings() {
             onClick={() => {
               setSearch('');
               setCategory('ALL');
+              setListingType('ALL');
               setModerationStatus('ALL');
               setSellerType('ALL');
               setStatus('ALL');
@@ -237,27 +260,55 @@ export function AdminListings() {
               className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-bold text-neutral-900">{item.title}</p>
-                    <ModerationStatusBadge status={item.moderationStatus || 'APPROVED'} />
-                    <Badge variant={item.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                      {item.status}
-                    </Badge>
-                    <Badge variant="info">{item.listingType || 'RENT'}</Badge>
-                    <Badge variant="neutral">{item.category}</Badge>
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-outline bg-background p-1">
+                    {item.images?.[0]?.url && !failedThumbIds[item.id] ? (
+                      <img
+                        src={resolveMediaUrl(item.images[0].url)}
+                        alt={item.images[0].alt || item.title}
+                        loading="lazy"
+                        className="h-full w-full object-contain object-center"
+                        style={{ filter: 'none', mixBlendMode: 'normal' }}
+                        onError={() =>
+                          setFailedThumbIds((prev) => ({ ...prev, [item.id]: true }))
+                        }
+                      />
+                    ) : item.images?.[0]?.url ? (
+                      <ImageOff className="h-4 w-4 text-secondary-text" aria-hidden="true" />
+                    ) : (
+                      <Package className="h-5 w-5 text-secondary-text" aria-hidden="true" />
+                    )}
                   </div>
-                  <p className="mt-1 text-xs text-neutral-500">
-                    Owner: {item.owner?.fullName || 'Student'}
-                    {item.college?.name ? ` • ${item.college.name}` : ''}
-                    {Number.isInteger(item.salePricePaise)
-                      ? ` • Sale: ${formatPaiseToINR(item.salePricePaise, { compactWholeRupees: true })}`
-                      : ''}
-                    {Number.isInteger(item.pricing?.perDayPaise)
-                      ? ` • Rent: ${formatPaiseToINR(item.pricing.perDayPaise, { compactWholeRupees: true })}/day`
-                      : ''}
-                    {item.pickupLocation ? ` • Pickup: ${item.pickupLocation}` : ''}
-                  </p>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-on-surface">{item.title}</p>
+                      <ModerationStatusBadge status={item.moderationStatus || 'APPROVED'} />
+                      <Badge variant={item.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                        {item.status}
+                      </Badge>
+                      <Badge variant={item.sellerType === 'COLLEGE' ? 'dark' : 'outline'}>
+                        {item.sellerType === 'COLLEGE' ? 'Official Store' : 'Peer Student'}
+                      </Badge>
+                      <Badge variant="neutral">
+                        {formatListingTypeLabel(item.listingType || 'RENT')}
+                      </Badge>
+                      <Badge variant="neutral">{item.category}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs tabular-nums text-secondary-text">
+                      Owner:{' '}
+                      {item.sellerType === 'COLLEGE'
+                        ? item.storeIdentity?.storeName || 'Official College Store'
+                        : item.owner?.fullName || 'Student'}
+                      {item.college?.name ? ` • ${item.college.name}` : ''}
+                      {Number.isInteger(item.salePricePaise)
+                        ? ` • Sale: ${formatPaiseToINR(item.salePricePaise, { compactWholeRupees: true })}`
+                        : ''}
+                      {Number.isInteger(item.pricing?.perDayPaise)
+                        ? ` • Rent: ${formatPaiseToINR(item.pricing.perDayPaise, { compactWholeRupees: true })}/day`
+                        : ''}
+                      {item.pickupLocation ? ` • Pickup: ${item.pickupLocation}` : ''}
+                    </p>
+                  </div>
                 </div>
 
                 {item.status !== 'ARCHIVED' && (
