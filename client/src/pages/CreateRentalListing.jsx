@@ -201,7 +201,11 @@ export function CreateRentalListing() {
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
-            <RentalImageGallery images={savedDraft.images} title={savedDraft.title} />
+            <RentalImageGallery
+              images={savedDraft.images}
+              title={savedDraft.title}
+              resetKey={savedDraft.id}
+            />
             <div className="space-y-3">
               <RentalStatusBadge status={savedDraft.status} />
               <h3 className="font-display text-xl font-bold text-on-surface">{savedDraft.title}</h3>

@@ -212,6 +212,25 @@ export function BookingCalendar({ item }) {
     !checkQuery.isFetching &&
     !createBookingMutation.isPending;
 
+  let disabledReason = '';
+  if (!canSubmit && !createBookingMutation.isPending) {
+    if (!startDate) {
+      disabledReason = 'Select an available start date above to begin your booking.';
+    } else if (!endDate) {
+      disabledReason = selectionError
+        ? 'Adjust your return date to resolve the message above.'
+        : `Select a return date (${item.minRentalDays ?? 1}–${item.maxRentalDays ?? 30} days).`;
+    } else if (!durationValid) {
+      disabledReason = `Choose a rental duration between ${item.minRentalDays ?? 1} and ${item.maxRentalDays ?? 30} days.`;
+    } else if (checkQuery.isFetching) {
+      disabledReason = 'Verifying live availability and pricing for your selected dates…';
+    } else if (checkQuery.isError) {
+      disabledReason = 'Availability could not be verified. Click Retry above to continue.';
+    } else if (checkResult && !checkResult.available) {
+      disabledReason = checkResult.message || 'Selected dates are unavailable.';
+    }
+  }
+
   return (
     <div className="cx-glass space-y-4 rounded-xl p-5 shadow-card sm:p-6">
       <div className="flex items-center justify-between border-b border-outline pb-3">
@@ -433,22 +452,31 @@ export function BookingCalendar({ item }) {
           startDate={startDate}
           endDate={endDate}
           rentalDays={checkResult.rentalDays}
+          perDayPaise={item.pricing?.perDayPaise}
           priceEstimate={checkResult.priceEstimate}
           timeZone={checkResult.timeZone}
         />
       )}
 
-      <Button
-        type="button"
-        className="w-full"
-        disabled={!canSubmit}
-        isLoading={createBookingMutation.isPending}
-        onClick={handleRequestBooking}
-      >
-        Request Booking
-      </Button>
+      <div className="space-y-2">
+        <Button
+          type="button"
+          className="w-full"
+          disabled={!canSubmit}
+          isLoading={createBookingMutation.isPending}
+          onClick={handleRequestBooking}
+        >
+          Request Booking
+        </Button>
 
-      <p className="text-center text-[11px] text-neutral-500">
+        {disabledReason && (
+          <p role="status" className="text-center text-xs font-medium text-secondary-text">
+            {disabledReason}
+          </p>
+        )}
+      </div>
+
+      <p className="text-center text-[11px] text-secondary-text">
         No payment is collected yet. Owner approval reserves dates until checkout.
       </p>
     </div>

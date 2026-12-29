@@ -302,7 +302,7 @@ describe('Stitch Design System UI Components & Responsive Layouts', () => {
     expect(screen.getByRole('link', { name: 'Compact Item' })).toBeInTheDocument();
   });
 
-  it('renders DepthCarousel inside RentalImageGallery with slide controls and thumbnail sync', () => {
+  it('renders uncropped natural-color RentalImageGallery with lightbox and DepthCarousel independently', () => {
     const onChange = vi.fn();
     const images = [
       { id: 'img-1', url: 'https://example.com/cam1.jpg', alt: 'Camera Front' },
@@ -312,14 +312,22 @@ describe('Stitch Design System UI Components & Responsive Layouts', () => {
 
     render(
       <div>
-        <RentalImageGallery images={images} title="Canon EOS" />
+        <RentalImageGallery images={images} title="Canon EOS" resetKey="cam-1" />
         <DepthCarousel items={images.map((i) => ({ image: i.url, alt: i.alt }))} onChange={onChange} />
       </div>
     );
 
     expect(screen.getByText('1 / 3')).toBeInTheDocument();
+    const mainGalleryImg = screen.getAllByRole('img', { name: 'Camera Front' })[0];
+    expect(mainGalleryImg).toHaveClass('object-contain');
+    expect(mainGalleryImg).not.toHaveClass('grayscale');
+
+    // Thumbnail sync opens full-screen lightbox on image 2
     fireEvent.click(screen.getByRole('button', { name: 'View image 2' }));
-    expect(screen.getByText('2 / 3')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Canon EOS image viewer/i })).toBeInTheDocument();
+    expect(screen.getAllByText('2 / 3').length).toBeGreaterThanOrEqual(1);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     const nextButtons = screen.getAllByRole('button', { name: 'Next slide' });
     fireEvent.click(nextButtons[0]);
