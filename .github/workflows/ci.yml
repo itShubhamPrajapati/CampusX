@@ -17,7 +17,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22.24.0'
+          node-version: '24.24.0'
           cache: 'npm'
           cache-dependency-path: |
             server/package-lock.json
@@ -27,6 +27,9 @@ jobs:
         run: |
           npm ci --prefix server
           npm ci --prefix client
+
+      - name: Verify jsdom/parse5 versions
+        run: npm --prefix client ls jsdom parse5
 
       - name: Run ESLint (client & server)
         run: |
@@ -46,9 +49,14 @@ jobs:
       - name: Build Production Client Bundle
         run: npm --prefix client run build
 
-      - name: Check Production & Dev Dependency Audits
-        run: |
-          npm --prefix server audit --omit=dev
-          npm --prefix client audit --omit=dev
-          npm --prefix server audit
-          npm --prefix client audit
+      - name: Audit Server Production Dependencies
+        run: npm --prefix server audit --omit=dev
+
+      - name: Audit Client Production Dependencies
+        run: npm --prefix client audit --omit=dev
+
+      - name: Audit Server Full Dependencies (Prod & Dev)
+        run: npm --prefix server audit
+
+      - name: Audit Client Full Dependencies (Prod & Dev)
+        run: npm --prefix client audit
