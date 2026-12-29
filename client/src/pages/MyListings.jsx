@@ -149,7 +149,8 @@ export function MyListings() {
                         <img
                           src={resolveMediaUrl(thumb.url)}
                           alt={thumb.alt || item.title}
-                          className="h-full w-full object-cover grayscale"
+                          className="h-full w-full object-contain object-center p-1"
+                          style={{ filter: 'none', mixBlendMode: 'normal' }}
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-neutral-400">

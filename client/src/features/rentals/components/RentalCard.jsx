@@ -1,4 +1,5 @@
-import { ArrowRight, MapPin, Package, User } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, ImageOff, MapPin, Package, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { resolveMediaUrl } from '../../../utils/formatters.js';
@@ -7,6 +8,7 @@ import { RentalPrice } from './RentalPrice.jsx';
 
 export function RentalCard({ item }) {
   const primaryImage = item.images?.[0];
+  const [imgFailed, setImgFailed] = useState(false);
 
   return (
     <article className="cx-card-interactive group flex h-full min-w-0 flex-col overflow-hidden">
@@ -14,17 +16,23 @@ export function RentalCard({ item }) {
         to={`/rentals/${item.id}`}
         className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b border-outline bg-background p-3 sm:p-4"
       >
-        {primaryImage ? (
+        {primaryImage && !imgFailed ? (
           <img
             src={resolveMediaUrl(primaryImage.url)}
             alt={primaryImage.alt || item.title}
-            className="h-full w-full object-contain grayscale transition-transform duration-300 group-hover:scale-[1.02]"
+            className="h-full w-full object-contain object-center opacity-100 transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
+            style={{ filter: 'none', mixBlendMode: 'normal' }}
             loading="lazy"
             decoding="async"
+            onError={() => setImgFailed(true)}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-outline-variant">
-            <Package className="h-10 w-10" aria-hidden="true" />
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-outline-variant">
+            {primaryImage && imgFailed ? (
+              <ImageOff className="h-8 w-8 text-secondary-text" aria-hidden="true" />
+            ) : (
+              <Package className="h-10 w-10" aria-hidden="true" />
+            )}
           </div>
         )}
       </Link>

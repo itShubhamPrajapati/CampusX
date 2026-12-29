@@ -360,11 +360,12 @@ export function RentalForm({
                 key={img.id}
                 className="group relative aspect-square overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50"
               >
-                <img
-                  src={resolveMediaUrl(img.url)}
-                  alt={img.alt || 'Listing photo'}
-                  className="h-full w-full object-cover grayscale"
-                />
+                  <img
+                    src={resolveMediaUrl(img.url)}
+                    alt={img.alt || 'Listing photo'}
+                    className="h-full w-full object-contain object-center p-1"
+                    style={{ filter: 'none', mixBlendMode: 'normal' }}
+                  />
                 {onRemoveExistingImage && (
                   <button
                     type="button"
@@ -387,7 +388,8 @@ export function RentalForm({
                 <img
                   src={preview.url}
                   alt={preview.name}
-                  className="h-full w-full object-cover grayscale"
+                  className="h-full w-full object-contain object-center p-1"
+                  style={{ filter: 'none', mixBlendMode: 'normal' }}
                 />
                 <span className="absolute bottom-1.5 left-1.5 rounded bg-brand-700 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                   Queued

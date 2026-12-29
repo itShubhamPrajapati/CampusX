@@ -298,7 +298,9 @@ describe('CampusX Hybrid E-Commerce Frontend Suite', () => {
     paymentApi.listMyPayments.mockResolvedValue({ success: true, data: [] });
 
     renderRoute('/products/prod-1');
-    expect(await screen.findByText('Casio fx-991EX Used Calculator')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Casio fx-991EX Used Calculator' })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Increase quantity/i }));
     fireEvent.click(screen.getByRole('button', { name: /Reserve Stock & Proceed to Checkout/i }));

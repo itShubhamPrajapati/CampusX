@@ -1,4 +1,5 @@
-import { ArrowRight, Building2, MapPin, Package, ShieldCheck, User } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Building2, ImageOff, MapPin, Package, ShieldCheck, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { StockBadge } from '../../../components/ui/StockBadge.jsx';
@@ -11,6 +12,7 @@ import {
 
 export function ProductCard({ item, preferenceMode = 'all' }) {
   const primaryImage = item.images?.[0];
+  const [imgFailed, setImgFailed] = useState(false);
   const isCollegeStore = item.sellerType === 'COLLEGE';
   const offersSale = item.listingType === 'SALE' || item.listingType === 'SALE_AND_RENT';
   const offersRent = item.listingType === 'RENT' || item.listingType === 'SALE_AND_RENT';
@@ -23,17 +25,23 @@ export function ProductCard({ item, preferenceMode = 'all' }) {
         to={`/products/${item.id}`}
         className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b border-outline bg-background p-3 sm:p-4"
       >
-        {primaryImage ? (
+        {primaryImage && !imgFailed ? (
           <img
             src={resolveMediaUrl(primaryImage.url)}
             alt={primaryImage.alt || item.title}
-            className="h-full w-full object-contain grayscale transition-transform duration-300 group-hover:scale-[1.03] group-hover:grayscale-0"
+            className="h-full w-full object-contain object-center opacity-100 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+            style={{ filter: 'none', mixBlendMode: 'normal' }}
             loading="lazy"
             decoding="async"
+            onError={() => setImgFailed(true)}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-outline-variant">
-            <Package className="h-10 w-10" aria-hidden="true" />
+            {primaryImage && imgFailed ? (
+              <ImageOff className="h-8 w-8 text-secondary-text" aria-hidden="true" />
+            ) : (
+              <Package className="h-10 w-10" aria-hidden="true" />
+            )}
           </div>
         )}
 
