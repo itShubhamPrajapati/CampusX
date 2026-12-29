@@ -164,12 +164,18 @@ describe('UI/UX Transformation Accessibility & Workspace Integration', () => {
     });
     expect(heading).toBeInTheDocument();
 
-    expect(await screen.findByText('Quick Campus Actions')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Add Item/i })).toHaveAttribute(
+    const quickActionsHeading = await screen.findByText('Quick Campus Actions');
+    const quickActionsSection = quickActionsHeading.closest('section');
+    const qaQueries = within(quickActionsSection);
+    expect(qaQueries.getByRole('link', { name: /Sell Second-Hand Item/i })).toHaveAttribute(
+      'href',
+      '/sell'
+    );
+    expect(qaQueries.getByRole('link', { name: /List for Rent/i })).toHaveAttribute(
       'href',
       '/dashboard/listings/new'
     );
-    expect(screen.getByRole('link', { name: /Post Skill/i })).toHaveAttribute(
+    expect(qaQueries.getByRole('link', { name: /Post a Service/i })).toHaveAttribute(
       'href',
       '/dashboard/services/new'
     );

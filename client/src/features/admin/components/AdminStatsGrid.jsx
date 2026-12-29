@@ -13,24 +13,20 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 function DeltaBadge({ comparison }) {
   if (!comparison) return null;
   if (comparison.percentChange === null || comparison.percentChange === undefined) {
     return (
-      <span className="text-[11px] font-medium text-neutral-400">
+      <span className="text-[11px] font-medium text-secondary-text">
         Period: {comparison.current} (prev: {comparison.previous})
       </span>
     );
   }
   const positive = comparison.percentChange >= 0;
   return (
-    <span
-      className={[
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
-        positive ? 'bg-success-container text-on-success-container' : 'bg-error-container text-on-error-container',
-      ].join(' ')}
-    >
+    <span className="inline-flex items-center gap-1 rounded-full border border-outline bg-background px-2 py-0.5 text-[11px] font-semibold tabular-nums text-on-surface">
       {positive ? (
         <TrendingUp className="h-3 w-3" aria-hidden="true" />
       ) : (
@@ -45,7 +41,49 @@ function DeltaBadge({ comparison }) {
 export function AdminStatsGrid({ snapshot, comparisons = {} }) {
   if (!snapshot) return null;
 
-  const cards = [
+  const hasPurchaseCounts =
+    Number.isInteger(snapshot.totalPurchaseOrders) &&
+    Number.isInteger(snapshot.completedPurchaseOrders);
+  const outstandingPurchaseOrders = hasPurchaseCounts
+    ? Math.max(0, snapshot.totalPurchaseOrders - snapshot.completedPurchaseOrders)
+    : null;
+
+  const priorityCards = [
+    {
+      label: 'Pending Verifications',
+      value: snapshot.pendingVerifications ?? 0,
+      helper: 'Student IDs awaiting review',
+      to: '/admin',
+      icon: Clock,
+    },
+    {
+      label: 'Open Disputes',
+      value: snapshot.openDisputes ?? 0,
+      helper: 'Active transaction escalations',
+      to: '/admin/disputes',
+      icon: ShieldAlert,
+      comparison: comparisons.newDisputes,
+    },
+    {
+      label: 'Open Safety Reports',
+      value: snapshot.openReports ?? 0,
+      helper: 'Moderation flags to triage',
+      to: '/admin/moderation',
+      icon: Flag,
+    },
+    {
+      label: 'Active Rental Listings',
+      value: snapshot.activeRentals ?? 0,
+      helper:
+        outstandingPurchaseOrders !== null
+          ? `${outstandingPurchaseOrders} open purchase order${outstandingPurchaseOrders === 1 ? '' : 's'}`
+          : 'Live catalog items',
+      to: '/admin/listings',
+      icon: Package,
+    },
+  ];
+
+  const secondaryCards = [
     {
       label: 'Registered Students',
       value: snapshot.registeredStudents ?? 0,
@@ -57,16 +95,6 @@ export function AdminStatsGrid({ snapshot, comparisons = {} }) {
       value: snapshot.verifiedStudents ?? 0,
       icon: UserCheck,
       comparison: comparisons.newlyVerifiedStudents,
-    },
-    {
-      label: 'Pending Verifications',
-      value: snapshot.pendingVerifications ?? 0,
-      icon: Clock,
-    },
-    {
-      label: 'Active Rental Listings',
-      value: snapshot.activeRentals ?? 0,
-      icon: Package,
     },
     {
       label: 'Active Service Listings',
@@ -97,17 +125,15 @@ export function AdminStatsGrid({ snapshot, comparisons = {} }) {
       icon: CheckCircle2,
       comparison: comparisons.completedServiceOrders,
     },
-    {
-      label: 'Open Disputes',
-      value: snapshot.openDisputes ?? 0,
-      icon: ShieldAlert,
-      comparison: comparisons.newDisputes,
-    },
-    {
-      label: 'Open Safety Reports',
-      value: snapshot.openReports ?? 0,
-      icon: Flag,
-    },
+    ...(Number.isInteger(snapshot.totalPurchaseOrders)
+      ? [
+          {
+            label: 'Total Purchase Orders',
+            value: snapshot.totalPurchaseOrders,
+            icon: ShoppingBag,
+          },
+        ]
+      : []),
     {
       label: 'Verified Reviews',
       value: snapshot.totalReviews ?? 0,
@@ -117,26 +143,64 @@ export function AdminStatsGrid({ snapshot, comparisons = {} }) {
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {cards.map(({ label, value, icon: Icon, comparison }) => (
-        <div
-          key={label}
-          className="cx-surface group p-4 transition-all duration-state-change hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-elevated"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-secondary-text">{label}</span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-outline bg-background text-primary transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-on-primary">
-              <Icon className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-2 font-display text-2xl font-extrabold tabular-nums text-on-surface">{value}</p>
-          {comparison && (
-            <div className="mt-2">
-              <DeltaBadge comparison={comparison} />
+    <div className="space-y-4">
+      {/* Priority Action KPIs */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {priorityCards.map(({ label, value, helper, to, icon: Icon, comparison }) => (
+          <Link
+            key={label}
+            to={to}
+            className="cx-surface group block p-4 transition-all duration-state-change hover:-translate-y-0.5 hover:border-primary hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-bold text-on-surface">{label}</span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-outline bg-background text-primary transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-on-primary">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
             </div>
-          )}
+            <p className="mt-2 font-display text-3xl font-extrabold tabular-nums text-on-surface">
+              {value}
+            </p>
+            <p className="mt-1 text-[11px] text-secondary-text">{helper}</p>
+            {comparison && (
+              <div className="mt-2">
+                <DeltaBadge comparison={comparison} />
+              </div>
+            )}
+          </Link>
+        ))}
+      </div>
+
+      {/* Grouped Secondary Metrics */}
+      <details className="cx-surface group p-4" open>
+        <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-secondary-text">
+          <span>Platform Growth &amp; Activity Summary</span>
+          <span className="text-[11px] font-medium normal-case tracking-normal text-secondary-text">
+            {secondaryCards.length} metrics
+          </span>
+        </summary>
+        <div className="mt-3.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {secondaryCards.map(({ label, value, icon: Icon, comparison }) => (
+            <div
+              key={label}
+              className="rounded-xl border border-outline bg-background p-3.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-secondary-text">{label}</span>
+                <Icon className="h-3.5 w-3.5 shrink-0 text-secondary-text" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 font-display text-xl font-extrabold tabular-nums text-on-surface">
+                {value}
+              </p>
+              {comparison && (
+                <div className="mt-1.5">
+                  <DeltaBadge comparison={comparison} />
+                </div>
+              )}
+            </div>
+          ))}
         </div>
-      ))}
+      </details>
     </div>
   );
 }

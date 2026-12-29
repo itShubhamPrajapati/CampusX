@@ -23,11 +23,11 @@ export function ServiceCategoryCard({ category, isSelected = false, onSelect }) 
         <Icon className="h-4 w-4" aria-hidden="true" />
       </div>
       <div className="min-w-0">
-        <p className={`truncate text-xs font-bold ${isSelected ? 'text-white' : 'text-on-surface'}`}>
+        <p className={`text-xs font-bold leading-snug ${isSelected ? 'text-white' : 'text-on-surface'}`}>
           {category.shortLabel}
         </p>
         <p
-          className={`mt-0.5 truncate text-[11px] ${
+          className={`mt-0.5 text-[11px] leading-snug ${
             isSelected ? 'text-white/75' : 'text-secondary-text'
           }`}
         >

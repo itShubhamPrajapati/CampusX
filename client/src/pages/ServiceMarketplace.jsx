@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Briefcase, PlusCircle, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Briefcase, PlusCircle, RotateCcw, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../components/layout/PageContainer.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
@@ -185,16 +185,10 @@ export function ServiceMarketplace() {
 
             <div className="flex flex-wrap gap-2.5 sm:shrink-0">
               {isVerifiedStudent && (
-                <>
-                  <Button as={Link} to="/profile/services" variant="outline" className="w-full sm:w-auto">
-                    <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    Provider Profile
-                  </Button>
-                  <Button as={Link} to="/dashboard/services/new" variant="primary" className="w-full sm:w-auto">
-                    <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                    Post a Service
-                  </Button>
-                </>
+                <Button as={Link} to="/dashboard/services/new" variant="primary" className="w-full sm:w-auto">
+                  <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                  Post a Service
+                </Button>
               )}
             </div>
           </div>
@@ -366,14 +360,18 @@ export function ServiceMarketplace() {
             </div>
           </div>
 
-          {/* Provider Onboarding CTA (single clear action, no duplication) */}
+          {/* Provider Onboarding Sequence (single clear CTA, no duplication) */}
           <section className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-primary bg-primary p-6 text-on-primary shadow-card sm:flex-row sm:items-center sm:p-7">
-            <div className="space-y-1">
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-white/70">
+                3-Step Provider Onboarding
+              </p>
               <h3 className="font-display text-lg font-bold text-white sm:text-xl">
                 Turn design, editing, formatting, or coding skills into campus income.
               </h3>
-              <p className="text-xs leading-relaxed text-white/75 sm:text-sm">
-                Upload portfolio samples and build a verified student provider profile.
+              <p className="text-xs leading-relaxed text-white/80">
+                1. Set up your provider profile → 2. Upload portfolio samples → 3. Publish your
+                service for verified students.
               </p>
             </div>
             <Button

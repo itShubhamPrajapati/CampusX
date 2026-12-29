@@ -26,26 +26,11 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ApiHealthBadge } from '../components/common/ApiHealthBadge.jsx';
 import { ErrorBoundary } from '../components/common/ErrorBoundary.jsx';
 import BranchedMenu from '../components/ui/BranchedMenu.jsx';
 import { Button } from '../components/ui/Button.jsx';
-import PillNav from '../components/ui/PillNav.jsx';
 import { NotificationBell } from '../features/notifications/NotificationBell.jsx';
 import { useAuth } from '../hooks/useAuth.js';
-
-function PillRouterLink({ href, ...rest }) {
-  return <Link to={href} {...rest} />;
-}
-
-const WORKSPACE_PILL_LINKS = [
-  { href: '/dashboard', label: 'Overview' },
-  { href: '/dashboard/marketplace', label: 'My Orders' },
-  { href: '/buy', label: 'Buy' },
-  { href: '/rent', label: 'Rent' },
-  { href: '/sell', label: 'Sell' },
-  { href: '/dashboard/messages', label: 'Messages' },
-];
 
 const SIDEBAR_SECTIONS = [
   {
@@ -236,38 +221,12 @@ export function DashboardLayout() {
                 >
                   <Menu className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <p className="truncate font-title text-sm font-bold text-on-surface sm:text-base xl:hidden">
-                  Student Dashboard
+                <p className="truncate font-title text-sm font-bold text-on-surface sm:text-base">
+                  Student Workspace
                 </p>
-                <div className="hidden xl:block">
-                  <PillNav
-                    items={WORKSPACE_PILL_LINKS}
-                    activeHref={
-                      WORKSPACE_PILL_LINKS.find((item) =>
-                        item.href === '/dashboard'
-                          ? pathname === '/dashboard'
-                          : pathname === item.href || pathname.startsWith(`${item.href}/`)
-                      )?.href ?? ''
-                    }
-                    linkComponent={PillRouterLink}
-                    theme="light"
-                    layout="joined"
-                    size="sm"
-                    surface="none"
-                    itemStyle="plain"
-                    hoverEffect="glide"
-                    indicator="pill"
-                    collapse="never"
-                    intro={false}
-                    ariaLabel="Workspace quick navigation"
-                  />
-                </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <NotificationBell />
-                <div className="hidden sm:block">
-                  <ApiHealthBadge />
-                </div>
               </div>
             </div>
           </div>

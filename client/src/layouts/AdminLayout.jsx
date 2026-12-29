@@ -24,20 +24,7 @@ import { ApiHealthBadge } from '../components/common/ApiHealthBadge.jsx';
 import { ErrorBoundary } from '../components/common/ErrorBoundary.jsx';
 import BranchedMenu from '../components/ui/BranchedMenu.jsx';
 import { Button } from '../components/ui/Button.jsx';
-import PillNav from '../components/ui/PillNav.jsx';
 import { useAuth } from '../hooks/useAuth.js';
-
-function PillRouterLink({ href, ...rest }) {
-  return <Link to={href} {...rest} />;
-}
-
-const ADMIN_PILL_LINKS = [
-  { href: '/admin', label: 'Overview' },
-  { href: '/admin/college-store', label: 'College Store' },
-  { href: '/admin/analytics', label: 'Analytics' },
-  { href: '/admin/listings', label: 'Moderation' },
-  { href: '/admin/transactions', label: 'Transactions' },
-];
 
 const ADMIN_SECTIONS = [
   {
@@ -223,32 +210,9 @@ export function AdminLayout() {
                 >
                   <Menu className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <p className="truncate font-title text-sm font-bold text-on-surface sm:text-base xl:hidden">
-                  Admin &amp; Moderation Console
+                <p className="truncate font-title text-sm font-bold text-on-surface sm:text-base">
+                  Admin &amp; Governance Console
                 </p>
-                <div className="hidden xl:block">
-                  <PillNav
-                    items={ADMIN_PILL_LINKS}
-                    activeHref={
-                      ADMIN_PILL_LINKS.find((item) =>
-                        item.href === '/admin'
-                          ? pathname === '/admin'
-                          : pathname === item.href || pathname.startsWith(`${item.href}/`)
-                      )?.href ?? ''
-                    }
-                    linkComponent={PillRouterLink}
-                    theme="light"
-                    layout="joined"
-                    size="sm"
-                    surface="none"
-                    itemStyle="plain"
-                    hoverEffect="glide"
-                    indicator="pill"
-                    collapse="never"
-                    intro={false}
-                    ariaLabel="Admin quick navigation"
-                  />
-                </div>
               </div>
               <div className="shrink-0">
                 <ApiHealthBadge />

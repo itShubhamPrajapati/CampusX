@@ -3,6 +3,7 @@ import {
   Archive,
   ArrowRight,
   Edit3,
+  ImageOff,
   Package,
   PauseCircle,
   PlayCircle,
@@ -28,11 +29,40 @@ import {
   useMyPurchaseOrders,
 } from '../features/marketplace/marketplaceHooks.js';
 import { formatListingTypeLabel } from '../features/marketplace/marketplaceSchemas.js';
-import { formatPaiseToINR } from '../utils/formatters.js';
+import { formatPaiseToINR, resolveMediaUrl } from '../utils/formatters.js';
+
+const LISTING_EMPTY_COPY = {
+  all: {
+    title: 'You have not created any listings yet',
+    description: 'List used textbooks, electronics, or equipment for sale or rent from the Sell studio.',
+  },
+  active: {
+    title: 'No active listings live right now',
+    description: 'Approved and published listings appear here for peers in your college.',
+  },
+  pending: {
+    title: 'No drafts or pending approvals',
+    description: 'New listings awaiting admin review or requiring updates will show up here.',
+  },
+  sold: {
+    title: 'No sold products yet',
+    description: 'Completed sales and sold-out sale items will be tracked here.',
+  },
+  paused: {
+    title: 'No paused listings',
+    description: 'Listings you temporarily pause are kept here so you can reactivate them anytime.',
+  },
+  rentals: {
+    title: 'No rental listings yet',
+    description: 'List equipment for rent or hybrid buy/rent to earn inside your college.',
+  },
+};
 
 export function MyMarketplace() {
-  const [tab, setTab] = useState('products');
+  const [group, setGroup] = useState('listings');
+  const [listingFilter, setListingFilter] = useState('all');
   const [pendingActionId, setPendingActionId] = useState(null);
+  const [failedThumbIds, setFailedThumbIds] = useState({});
 
   const summaryQuery = useMyMarketplaceSummary();
   const listingsQuery = useMyMarketplaceListings({ limit: 50 });
@@ -50,6 +80,7 @@ export function MyMarketplace() {
   const pendingApprovalListings = listings.filter((item) =>
     ['DRAFT', 'PENDING_APPROVAL', 'REJECTED', 'SUSPENDED'].includes(item.moderationStatus)
   );
+  const pausedListings = listings.filter((item) => item.status === 'PAUSED');
   const soldListings = listings.filter(
     (item) => (item.soldQuantity || 0) > 0 || (item.availableQuantity === 0 && item.listingType === 'SALE')
   );
@@ -83,14 +114,16 @@ export function MyMarketplace() {
     }
   }
 
-  const listingTabMap = {
-    products: listings,
+  const listingFilterMap = {
+    all: listings,
     active: activeListings,
     pending: pendingApprovalListings,
     sold: soldListings,
+    paused: pausedListings,
     rentals: rentalListings,
   };
-  const visibleListings = listingTabMap[tab] || null;
+  const visibleListings = group === 'listings' ? listingFilterMap[listingFilter] || listings : null;
+  const emptyListingCopy = LISTING_EMPTY_COPY[listingFilter] || LISTING_EMPTY_COPY.all;
 
   return (
     <div className="cx-enter space-y-6">
@@ -147,32 +180,66 @@ export function MyMarketplace() {
         </div>
       )}
 
-      {/* Segmented Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-outline pb-3">
+      {/* 3 Clear Top-Level Groups */}
+      <div
+        role="tablist"
+        aria-label="Marketplace sections"
+        className="grid grid-cols-3 gap-2 rounded-2xl border border-outline bg-surface p-1.5 shadow-card"
+      >
         {[
-          { key: 'products', label: 'My Products', count: listings.length },
-          { key: 'active', label: 'Active Listings', count: activeListings.length },
-          { key: 'pending', label: 'Pending Approval', count: pendingApprovalListings.length },
-          { key: 'sold', label: 'Sold Products', count: soldListings.length },
-          { key: 'rentals', label: 'Rental Products', count: rentalListings.length },
+          { key: 'listings', label: 'My Listings', count: listings.length },
           { key: 'orders', label: 'My Orders', count: buyerOrders.length },
           { key: 'sales', label: 'Sales History', count: sellerOrders.length },
         ].map((item) => (
           <button
             key={item.key}
+            role="tab"
             type="button"
-            onClick={() => setTab(item.key)}
+            aria-selected={group === item.key}
+            onClick={() => setGroup(item.key)}
             className={[
-              'min-h-[36px] rounded-xl px-3.5 text-xs font-bold transition-colors',
-              tab === item.key
-                ? 'bg-primary text-on-primary'
-                : 'border border-outline bg-surface text-on-surface hover:border-primary/40',
+              'min-h-[42px] rounded-xl px-2 py-2 text-xs font-bold transition-colors sm:px-4 sm:text-sm',
+              group === item.key
+                ? 'bg-primary text-on-primary shadow-card'
+                : 'text-secondary-text hover:bg-background hover:text-on-surface',
             ].join(' ')}
           >
-            {item.label} ({item.count})
+            {item.label} <span className="tabular-nums">({item.count})</span>
           </button>
         ))}
       </div>
+
+      {/* Sub-filters inside My Listings */}
+      {group === 'listings' && (
+        <div
+          aria-label="Filter my listings"
+          className="flex flex-wrap gap-2"
+        >
+          {[
+            { key: 'all', label: 'All', count: listings.length },
+            { key: 'active', label: 'Active', count: activeListings.length },
+            { key: 'pending', label: 'Pending Approval', count: pendingApprovalListings.length },
+            { key: 'sold', label: 'Sold', count: soldListings.length },
+            { key: 'paused', label: 'Paused', count: pausedListings.length },
+            { key: 'rentals', label: 'Rentals', count: rentalListings.length },
+          ].map((filterOpt) => (
+            <button
+              key={filterOpt.key}
+              type="button"
+              aria-pressed={listingFilter === filterOpt.key}
+              onClick={() => setListingFilter(filterOpt.key)}
+              className={[
+                'min-h-[34px] rounded-full px-3 text-xs font-semibold transition-colors',
+                listingFilter === filterOpt.key
+                  ? 'border border-primary bg-secondary-container text-on-surface'
+                  : 'border border-outline bg-surface text-secondary-text hover:border-primary/40 hover:text-on-surface',
+              ].join(' ')}
+            >
+              {filterOpt.label} ({filterOpt.count})
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Listing Tabs */}
       {visibleListings && (
@@ -188,10 +255,10 @@ export function MyMarketplace() {
           ) : visibleListings.length === 0 ? (
             <EmptyState
               icon={Tag}
-              title="No listings in this view"
-              description="List used textbooks, electronics, or equipment for sale or rent from the Sell studio."
-              actionLabel="Create Listing"
-              onAction="/sell"
+              title={emptyListingCopy.title}
+              description={emptyListingCopy.description}
+              actionLabel={listingFilter === 'all' ? 'Create Listing' : 'Show All Listings'}
+              onAction={listingFilter === 'all' ? '/sell' : () => setListingFilter('all')}
             />
           ) : (
             <div className="space-y-3">
@@ -200,7 +267,26 @@ export function MyMarketplace() {
                   key={item.id}
                   className="cx-surface flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="flex min-w-0 items-start gap-3.5">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-outline bg-background p-1">
+                      {item.images?.[0]?.url && !failedThumbIds[item.id] ? (
+                        <img
+                          src={resolveMediaUrl(item.images[0].url)}
+                          alt={item.images[0].alt || item.title}
+                          loading="lazy"
+                          className="h-full w-full object-contain object-center"
+                          style={{ filter: 'none', mixBlendMode: 'normal' }}
+                          onError={() =>
+                            setFailedThumbIds((prev) => ({ ...prev, [item.id]: true }))
+                          }
+                        />
+                      ) : item.images?.[0]?.url ? (
+                        <ImageOff className="h-4 w-4 text-secondary-text" aria-hidden="true" />
+                      ) : (
+                        <Package className="h-5 w-5 text-secondary-text" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-md border border-outline bg-background px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface">
                         {formatListingTypeLabel(item.listingType)}
@@ -234,6 +320,7 @@ export function MyMarketplace() {
                         Moderator Reason: {item.moderationReason}
                       </p>
                     )}
+                  </div>
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -311,7 +398,7 @@ export function MyMarketplace() {
         </section>
       )}
 
-      {tab === 'orders' && (
+      {group === 'orders' && (
         <section>
           {buyerOrdersQuery.isLoading ? (
             <Spinner label="Loading purchase orders..." />
@@ -384,7 +471,7 @@ export function MyMarketplace() {
         </section>
       )}
 
-      {tab === 'sales' && (
+      {group === 'sales' && (
         <section>
           {sellerOrdersQuery.isLoading ? (
             <Spinner label="Loading sales orders..." />

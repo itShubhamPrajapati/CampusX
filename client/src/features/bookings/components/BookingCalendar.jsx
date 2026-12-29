@@ -296,6 +296,10 @@ export function BookingCalendar({ item }) {
           Selected
         </span>
       </div>
+      <p className="text-[11px] text-secondary-text">
+        Reserved and past dates cannot be selected. Return date is exclusive (you do not pay for
+        the return morning).
+      </p>
 
       {calendarQuery.isLoading ? (
         <Spinner label="Loading availability calendar..." />

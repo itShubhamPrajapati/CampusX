@@ -412,13 +412,15 @@ describe('CampusX Hybrid E-Commerce Frontend Suite', () => {
 
     renderRoute('/dashboard/marketplace');
     expect(await screen.findByText('Used Graphics Tablet')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /My Products/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Active Listings/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Pending Approval/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sold Products/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Rental Products/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /My Orders/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sales History/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /My Listings/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /My Orders/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Sales History/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^All \(/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Active \(/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Pending Approval \(/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Sold \(/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Paused \(/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Rentals \(/i })).toBeInTheDocument();
 
     rentalApi.listRentals.mockResolvedValue({
       success: true,

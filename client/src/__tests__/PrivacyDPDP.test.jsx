@@ -178,7 +178,10 @@ describe('CampusX DPDP Privacy Frontend Suite', () => {
         screen.getByRole('heading', { name: /CampusX Standalone Privacy Notice/i })
       ).toBeInTheDocument();
     });
-    expect(screen.getByText('privacy@campusx.local')).toBeInTheDocument();
+    expect(screen.queryByText('privacy@campusx.local')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Direct email contact is not yet configured for this environment/i)
+    ).toBeInTheDocument();
     expect(screen.getByText('1. Student Account & Verification')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /v1\.0\.0 \(Current\)/i })).toBeInTheDocument();
   });
