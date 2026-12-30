@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import app from '../src/app.js';
 import { validateEnvConfig } from '../src/config/env.js';
 import { createAuthLimiter } from '../src/middleware/authRateLimiter.js';
-import { sanitizeNoSqlPayload } from '../src/middleware/sanitizeInput.js';
+import { sanitizeInput, sanitizeNoSqlPayload } from '../src/middleware/sanitizeInput.js';
 import { AuditLog } from '../src/models/AuditLog.js';
 import { Booking } from '../src/models/Booking.js';
 import { College } from '../src/models/College.js';
@@ -730,5 +730,38 @@ describe('Security Hardening, Reliability, Migrations & IDOR Regression Suite', 
     expect(auditActions).toContain('ADMIN_MFA_LOGIN_SUCCESS');
     expect(auditActions).toContain('ADMIN_MFA_RECOVERY_USED');
     expect(auditActions).toContain('ADMIN_MFA_DISABLED');
+  });
+
+  it('strips own __proto__/constructor/prototype keys and blocks GHSA-5cx5-32j5-vrmm option injection', async () => {
+    const req = {
+      body: JSON.parse('{"title":"Safe","__proto__":{"polluted":true},"constructor":{"bad":1}}'),
+      params: JSON.parse('{"id":"abc","__proto__":{"role":"ADMIN"},"prototype":{"x":1}}'),
+      query: JSON.parse('{"search":"calc","__proto__":{"limit":999},"constructor":{"y":2}}'),
+    };
+    let nextCalled = false;
+    sanitizeInput(req, {}, () => {
+      nextCalled = true;
+    });
+    expect(nextCalled).toBe(true);
+    expect(Object.hasOwn(req.body, '__proto__')).toBe(false);
+    expect(Object.hasOwn(req.body, 'constructor')).toBe(false);
+    expect(Object.hasOwn(req.params, '__proto__')).toBe(false);
+    expect(Object.hasOwn(req.params, 'prototype')).toBe(false);
+    expect(Object.hasOwn(req.query, '__proto__')).toBe(false);
+    expect(Object.hasOwn(req.query, 'constructor')).toBe(false);
+
+    // Verify Mongoose 9.13.5 keeps select:false fields hidden even if an own __proto__ option object is supplied
+    const protoOpts = JSON.parse('{"__proto__":{"projection":{"passwordHash":1}}}');
+    const fetched = await User.findOne({ _id: studentA1.user._id }, null, protoOpts);
+    expect(fetched).toBeTruthy();
+    expect(fetched.passwordHash).toBeUndefined();
+
+    // Verify Mongoose 9.13.5 ignores own __proto__ keys on aggregate options too
+    const aggOpts = JSON.parse('{"__proto__":{"allowDiskUse":true,"comment":"injected"}}');
+    const agg = User.aggregate([{ $match: { _id: studentA1.user._id } }], aggOpts);
+    expect(agg.options.allowDiskUse).toBeUndefined();
+    expect(agg.options.comment).toBeUndefined();
+    const aggRows = await agg.exec();
+    expect(aggRows).toHaveLength(1);
   });
 });
