@@ -41,7 +41,7 @@ export function sanitizeInput(req, _res, next) {
   if (req.params && typeof req.params === 'object') {
     const cleanParams = sanitizeNoSqlPayload(req.params);
     for (const key of Object.keys(req.params)) {
-      if (!(key in cleanParams)) {
+      if (!Object.hasOwn(cleanParams, key)) {
         delete req.params[key];
       } else {
         req.params[key] = cleanParams[key];
@@ -52,7 +52,7 @@ export function sanitizeInput(req, _res, next) {
   if (req.query && typeof req.query === 'object') {
     const cleanQuery = sanitizeNoSqlPayload(req.query);
     for (const key of Object.keys(req.query)) {
-      if (!(key in cleanQuery)) {
+      if (!Object.hasOwn(cleanQuery, key)) {
         delete req.query[key];
       } else {
         req.query[key] = cleanQuery[key];
