@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Package, PlusCircle, RotateCcw, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../components/layout/PageContainer.jsx';
+import { ActiveFilterChips } from '../components/ui/ActiveFilterChips.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { SkeletonGrid } from '../components/ui/Skeleton.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
+import { RecentlyViewedSection } from '../features/recentlyViewed/RecentlyViewedSection.jsx';
 import { RentalEmptyState } from '../features/rentals/components/RentalEmptyState.jsx';
 import { RentalFilters } from '../features/rentals/components/RentalFilters.jsx';
 import { RentalGrid } from '../features/rentals/components/RentalGrid.jsx';
@@ -14,7 +16,7 @@ import { RentalPagination } from '../features/rentals/components/RentalPaginatio
 import { RentalSearchBar } from '../features/rentals/components/RentalSearchBar.jsx';
 import { RentalSort } from '../features/rentals/components/RentalSort.jsx';
 import { useRentalsQuery } from '../features/rentals/rentalHooks.js';
-import { rupeesToPaise } from '../features/rentals/rentalSchemas.js';
+import { formatCategoryLabel, formatConditionLabel, rupeesToPaise } from '../features/rentals/rentalSchemas.js';
 import { useAuth } from '../hooks/useAuth.js';
 
 export function RentalMarketplace() {
@@ -26,10 +28,10 @@ export function RentalMarketplace() {
   const [category, setCategory] = useState(searchParams.get('category') || '');
   const [condition, setCondition] = useState(searchParams.get('condition') || '');
   const [sellerType, setSellerType] = useState(searchParams.get('sellerType') || '');
-  const [minPriceRupees, setMinPriceRupees] = useState('');
-  const [maxPriceRupees, setMaxPriceRupees] = useState('');
-  const [sort, setSort] = useState('newest');
-  const [page, setPage] = useState(1);
+  const [minPriceRupees, setMinPriceRupees] = useState(searchParams.get('minPrice') || '');
+  const [maxPriceRupees, setMaxPriceRupees] = useState(searchParams.get('maxPrice') || '');
+  const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
+  const [page, setPage] = useState(Math.max(1, parseInt(searchParams.get('page'), 10) || 1));
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [draftCategory, setDraftCategory] = useState('');
@@ -55,6 +57,19 @@ export function RentalMarketplace() {
     }, 350);
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (debouncedSearch) next.set('q', debouncedSearch);
+    if (category) next.set('category', category);
+    if (condition) next.set('condition', condition);
+    if (sellerType) next.set('sellerType', sellerType);
+    if (minPriceRupees !== '') next.set('minPrice', minPriceRupees);
+    if (maxPriceRupees !== '') next.set('maxPrice', maxPriceRupees);
+    if (sort && sort !== 'newest') next.set('sort', sort);
+    if (page > 1) next.set('page', String(page));
+    setSearchParams(next, { replace: true });
+  }, [debouncedSearch, category, condition, sellerType, minPriceRupees, maxPriceRupees, sort, page, setSearchParams]);
 
   useEffect(() => {
     if (!mobileFiltersOpen) return undefined;
@@ -382,11 +397,42 @@ export function RentalMarketplace() {
               <RentalEmptyState hasFilters={hasActiveFilters} onClearFilters={handleClearAll} />
             ) : (
               <>
+                <div className="mb-4">
+                  <ActiveFilterChips
+                    totalCount={meta?.total ?? items.length}
+                    itemLabel="rental"
+                    onResetAll={handleClearAll}
+                    chips={[
+                      debouncedSearch
+                        ? { key: 'q', label: `"${debouncedSearch}"`, onRemove: () => { setSearchInput(''); setDebouncedSearch(''); setPage(1); } }
+                        : null,
+                      category
+                        ? { key: 'cat', label: formatCategoryLabel(category), onRemove: () => { setCategory(''); setPage(1); } }
+                        : null,
+                      condition
+                        ? { key: 'cond', label: formatConditionLabel(condition), onRemove: () => { setCondition(''); setPage(1); } }
+                        : null,
+                      sellerType
+                        ? { key: 'seller', label: sellerType === 'COLLEGE' ? 'Official Store' : 'Peer Students', onRemove: () => { setSellerType(''); setPage(1); } }
+                        : null,
+                      minPriceRupees !== ''
+                        ? { key: 'min', label: `Min ₹${minPriceRupees}/day`, onRemove: () => { setMinPriceRupees(''); setPage(1); } }
+                        : null,
+                      maxPriceRupees !== ''
+                        ? { key: 'max', label: `Max ₹${maxPriceRupees}/day`, onRemove: () => { setMaxPriceRupees(''); setPage(1); } }
+                        : null,
+                    ].filter(Boolean)}
+                  />
+                </div>
                 <RentalGrid items={items} />
                 <RentalPagination meta={meta} onPageChange={setPage} />
               </>
             )}
           </div>
+        </div>
+
+        <div className="mt-8">
+          <RecentlyViewedSection />
         </div>
       </PageContainer>
 

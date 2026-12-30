@@ -37,6 +37,8 @@ import marketplaceRoutes from './modules/marketplace/marketplace.routes.js';
 import collegeStoreRoutes from './modules/collegeStore/collegeStore.routes.js';
 import adminCollegeStoreRoutes from './modules/collegeStore/adminCollegeStore.routes.js';
 import purchaseOrderRoutes from './modules/purchaseOrders/purchaseOrder.routes.js';
+import documentRoutes from './modules/documents/document.routes.js';
+import savedItemsRoutes from './modules/savedItems/savedItems.routes.js';
 import { UPLOADS_ROOT_DIR } from './services/storage/local.provider.js';
 
 const app = express();
@@ -164,6 +166,8 @@ app.use('/api/v1/privacy', noStoreCache, privacyRoutes);
 app.use('/api/v1/marketplace', noStoreCache, marketplaceRoutes);
 app.use('/api/v1/college-store', noStoreCache, collegeStoreRoutes);
 app.use('/api/v1/purchase-orders', noStoreCache, purchaseOrderRoutes);
+app.use('/api/v1/documents', noStoreCache, documentRoutes);
+app.use('/api/v1/saved-items', noStoreCache, savedItemsRoutes);
 app.use('/api/v1/rentals', rentalRoutes);
 app.use('/api/v1/bookings', noStoreCache, bookingRoutes);
 app.use('/api/v1/payments', noStoreCache, paymentRoutes);

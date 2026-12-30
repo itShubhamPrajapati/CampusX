@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Briefcase,
+  FileDown,
   Flag,
   Home,
   LogOut,
@@ -33,6 +34,7 @@ const ADMIN_SECTIONS = [
       { to: '/admin', label: 'Overview & Verifications', icon: ShieldCheck },
       { to: '/admin/college-store', label: 'Official College Store', icon: Store },
       { to: '/admin/analytics', label: 'Analytics & Charts', icon: BarChart3 },
+      { to: '/admin/reports', label: 'Download Center', icon: FileDown },
       { to: '/admin/marketplace', label: 'Marketplace Insights', icon: TrendingUp },
     ],
   },

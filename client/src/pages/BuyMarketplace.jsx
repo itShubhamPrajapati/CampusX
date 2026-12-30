@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PlusCircle, Search, ShieldCheck, ShoppingBag, SlidersHorizontal, Store, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ActiveFilterChips } from '../components/ui/ActiveFilterChips.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
@@ -14,8 +15,11 @@ import { ProductCard } from '../features/marketplace/components/ProductCard.jsx'
 import { useMarketplaceProducts } from '../features/marketplace/marketplaceHooks.js';
 import {
   MARKETPLACE_SORT_OPTIONS,
+  formatCategoryLabel,
+  formatConditionLabel,
   rupeesToPaise,
 } from '../features/marketplace/marketplaceSchemas.js';
+import { RecentlyViewedSection } from '../features/recentlyViewed/RecentlyViewedSection.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 import { useDebounce } from '../hooks/useDebounce.js';
 
@@ -33,16 +37,36 @@ const DEFAULT_FILTERS = {
 
 export function BuyMarketplace() {
   const { user, isAuthenticated, isInitializing } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [filters, setFilters] = useState(() => ({
     ...DEFAULT_FILTERS,
     search: searchParams.get('search') || '',
     category: searchParams.get('category') || '',
+    condition: searchParams.get('condition') || '',
     sellerType: searchParams.get('sellerType') || '',
+    minPriceRupees: searchParams.get('minPrice') || '',
+    maxPriceRupees: searchParams.get('maxPrice') || '',
+    inStockOnly: searchParams.get('inStockOnly') === 'true',
+    sort: searchParams.get('sort') || 'newest',
+    page: Math.max(1, parseInt(searchParams.get('page'), 10) || 1),
   }));
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const debouncedSearch = useDebounce(filters.search, 300);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (filters.search) next.set('search', filters.search);
+    if (filters.category) next.set('category', filters.category);
+    if (filters.condition) next.set('condition', filters.condition);
+    if (filters.sellerType) next.set('sellerType', filters.sellerType);
+    if (filters.minPriceRupees !== '') next.set('minPrice', filters.minPriceRupees);
+    if (filters.maxPriceRupees !== '') next.set('maxPrice', filters.maxPriceRupees);
+    if (filters.inStockOnly) next.set('inStockOnly', 'true');
+    if (filters.sort && filters.sort !== 'newest') next.set('sort', filters.sort);
+    if (filters.page > 1) next.set('page', String(filters.page));
+    setSearchParams(next, { replace: true });
+  }, [filters, setSearchParams]);
 
   const isVerifiedStudent =
     isAuthenticated &&
@@ -117,6 +141,34 @@ export function BuyMarketplace() {
     setMobileFilterOpen(false);
   }
 
+  const activeChips = [
+    filters.search
+      ? { key: 'search', label: `"${filters.search}"`, onRemove: () => setFilters({ ...filters, search: '', page: 1 }) }
+      : null,
+    filters.category
+      ? { key: 'category', label: formatCategoryLabel(filters.category), onRemove: () => setFilters({ ...filters, category: '', page: 1 }) }
+      : null,
+    filters.condition
+      ? { key: 'condition', label: formatConditionLabel(filters.condition), onRemove: () => setFilters({ ...filters, condition: '', page: 1 }) }
+      : null,
+    filters.sellerType
+      ? {
+          key: 'sellerType',
+          label: filters.sellerType === 'COLLEGE' ? 'Official Store' : 'Student Sellers',
+          onRemove: () => setFilters({ ...filters, sellerType: '', page: 1 }),
+        }
+      : null,
+    filters.minPriceRupees !== ''
+      ? { key: 'minPrice', label: `Min ₹${filters.minPriceRupees}`, onRemove: () => setFilters({ ...filters, minPriceRupees: '', page: 1 }) }
+      : null,
+    filters.maxPriceRupees !== ''
+      ? { key: 'maxPrice', label: `Max ₹${filters.maxPriceRupees}`, onRemove: () => setFilters({ ...filters, maxPriceRupees: '', page: 1 }) }
+      : null,
+    filters.inStockOnly
+      ? { key: 'inStock', label: 'In Stock Only', onRemove: () => setFilters({ ...filters, inStockOnly: false, page: 1 }) }
+      : null,
+  ].filter(Boolean);
+
   return (
     <div className="bg-background py-8 sm:py-10">
       <PageContainer>
@@ -155,8 +207,18 @@ export function BuyMarketplace() {
               onChange={(e) => setFilters({ ...filters, search: e.target.value, page: 1 })}
               placeholder="Search textbooks, lab coats, calculators, electronics..."
               aria-label="Search buyable products"
-              className="min-h-[42px] w-full rounded-xl border border-outline bg-background pl-10 pr-4 text-sm text-on-surface placeholder:text-secondary-text focus:border-primary focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-outline bg-background pl-10 pr-10 text-sm text-on-surface placeholder:text-secondary-text focus:border-primary focus:outline-none"
             />
+            {filters.search && (
+              <button
+                type="button"
+                onClick={() => setFilters({ ...filters, search: '', page: 1 })}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-secondary-text hover:bg-surface-container-low hover:text-on-surface"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -238,12 +300,13 @@ export function BuyMarketplace() {
               />
             ) : (
               <>
-                <div className="mb-4 flex items-center justify-between text-xs text-secondary-text">
-                  <span>
-                    Showing <strong className="text-on-surface">{items.length}</strong> of{' '}
-                    <strong className="text-on-surface">{pagination?.total ?? items.length}</strong>{' '}
-                    campus products
-                  </span>
+                <div className="mb-4">
+                  <ActiveFilterChips
+                    chips={activeChips}
+                    totalCount={pagination?.total ?? items.length}
+                    itemLabel="product"
+                    onResetAll={handleResetFilters}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -283,6 +346,10 @@ export function BuyMarketplace() {
               </>
             )}
           </main>
+        </div>
+
+        <div className="mt-8">
+          <RecentlyViewedSection />
         </div>
 
         {/* Mobile Filter Modal */}

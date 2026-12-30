@@ -3,6 +3,7 @@ import { ArrowRight, Building2, ImageOff, MapPin, Package, ShieldCheck, User } f
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { StockBadge } from '../../../components/ui/StockBadge.jsx';
+import { SaveProductButton } from '../../savedItems/SaveProductButton.jsx';
 import { formatPaiseToINR, resolveMediaUrl } from '../../../utils/formatters.js';
 import {
   formatCategoryLabel,
@@ -64,6 +65,10 @@ export function ProductCard({ item, preferenceMode = 'all' }) {
             )}
           </span>
         </div>
+
+        <span className="absolute right-2.5 top-2.5 z-10">
+          <SaveProductButton itemId={item.id} title={item.title} />
+        </span>
 
         <span className="absolute bottom-2.5 right-2.5 rounded-full border border-outline bg-surface/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-surface backdrop-blur-md">
           {formatListingTypeLabel(item.listingType)}

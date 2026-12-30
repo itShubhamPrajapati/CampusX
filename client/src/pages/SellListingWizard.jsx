@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { CheckCircle2, ImagePlus, ShieldAlert, Trash2, Upload } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, CheckCircle2, ImagePlus, RotateCcw, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../components/layout/PageContainer.jsx';
@@ -22,6 +22,8 @@ export function SellListingWizard() {
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [failedUploadFiles, setFailedUploadFiles] = useState([]);
+  const [reordering, setReordering] = useState(false);
 
   const [form, setForm] = useState({
     title: '',
@@ -87,6 +89,26 @@ export function SellListingWizard() {
     }
   }
 
+  const isDirty = Boolean(
+    !submitted &&
+      (form.title.trim() ||
+        form.description.trim() ||
+        form.salePriceRupees ||
+        form.perDayRupees ||
+        form.pickupLocation.trim() ||
+        draft?.id)
+  );
+
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    function handleBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
   async function uploadFiles(rawFiles) {
     const files = Array.from(rawFiles || []).filter((f) => f.type?.startsWith('image/'));
     if (!files.length || !draft?.id) {
@@ -99,11 +121,35 @@ export function SellListingWizard() {
     try {
       const res = await marketplaceApi.uploadListingImages(draft.id, files);
       setDraft(res.data.item);
+      setFailedUploadFiles([]);
       toast.success('Product photo(s) uploaded.');
     } catch (err) {
-      toast.error(err?.message || 'Image upload failed.');
+      setFailedUploadFiles(files);
+      toast.error(err?.message || 'Image upload failed. You can retry without re-selecting.');
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function handleMoveImage(index, direction) {
+    if (!draft?.id || !draft.images?.length || reordering) return;
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= draft.images.length) return;
+    const nextImages = [...draft.images];
+    const [moved] = nextImages.splice(index, 1);
+    nextImages.splice(targetIndex, 0, moved);
+    setReordering(true);
+    try {
+      const res = await marketplaceApi.reorderListingImages(
+        draft.id,
+        nextImages.map((img) => img.id)
+      );
+      setDraft(res.data.item);
+      toast.success(targetIndex === 0 ? 'Updated cover photo.' : 'Photo order updated.');
+    } catch (err) {
+      toast.error(err?.message || 'Could not save new image order.');
+    } finally {
+      setReordering(false);
     }
   }
 
@@ -519,7 +565,8 @@ export function SellListingWizard() {
                   Drag &amp; Drop or Select Product Photos (1–5)
                 </p>
                 <p className="mt-1 text-xs text-secondary-text">
-                  JPEG, PNG, or WebP up to 5 MB each. Clear photos speed up admin approval.
+                  JPEG, PNG, or WebP up to 5 MB each. First photo is used as your Cover image — use
+                  the arrows below to reorder.
                 </p>
                 <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-on-primary">
                   <Upload className="h-4 w-4" aria-hidden="true" />
@@ -533,15 +580,34 @@ export function SellListingWizard() {
                     className="sr-only"
                   />
                 </label>
+                {failedUploadFiles.length > 0 && (
+                  <div className="mt-3">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      isLoading={uploading}
+                      onClick={() => uploadFiles(failedUploadFiles)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Retry failed upload ({failedUploadFiles.length})
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {draft?.images?.length > 0 && (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {draft.images.map((img) => (
+                  {draft.images.map((img, index) => (
                     <div
                       key={img.id}
                       className="relative overflow-hidden rounded-xl border border-outline bg-surface p-2"
                     >
+                      {index === 0 && (
+                        <span className="absolute left-2 top-2 z-10 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-primary">
+                          Cover
+                        </span>
+                      )}
                       <img
                         src={resolveMediaUrl(img.url)}
                         alt={img.alt || draft.title}
@@ -555,6 +621,28 @@ export function SellListingWizard() {
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
+                      {draft.images.length > 1 && (
+                        <div className="mt-2 flex items-center justify-between gap-1 border-t border-outline pt-2">
+                          <button
+                            type="button"
+                            disabled={index === 0 || reordering}
+                            onClick={() => handleMoveImage(index, -1)}
+                            aria-label="Move photo left"
+                            className="inline-flex h-7 flex-1 items-center justify-center rounded-md border border-outline bg-background text-on-surface disabled:opacity-40"
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index === draft.images.length - 1 || reordering}
+                            onClick={() => handleMoveImage(index, 1)}
+                            aria-label="Move photo right"
+                            className="inline-flex h-7 flex-1 items-center justify-center rounded-md border border-outline bg-background text-on-surface disabled:opacity-40"
+                          >
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Building2,
   CalendarClock,
+  Flag,
   Inbox,
   MapPin,
   PauseCircle,
@@ -18,14 +20,18 @@ import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { ExpandableDescription } from '../components/ui/ExpandableDescription.jsx';
+import { CopyTextButton, ShareProductButton } from '../components/ui/QuickActionButtons.jsx';
 import { SpecificationList } from '../components/ui/SpecificationList.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { formatAcademicYear } from '../features/auth/authUtils.js';
 import { BookingCalendar } from '../features/bookings/components/BookingCalendar.jsx';
+import { recordRecentlyViewed } from '../features/recentlyViewed/recentlyViewedStore.js';
 import { RentalGrid } from '../features/rentals/components/RentalGrid.jsx';
 import { RentalImageGallery } from '../features/rentals/components/RentalImageGallery.jsx';
 import { RentalPrice } from '../features/rentals/components/RentalPrice.jsx';
 import { RentalStatusBadge } from '../features/rentals/components/RentalStatusBadge.jsx';
+import { ReportModal } from '../features/reports/components/ReportModal.jsx';
+import { SaveProductButton } from '../features/savedItems/SaveProductButton.jsx';
 import {
   useRentalDetailsQuery,
   useUpdateRentalStatusMutation,
@@ -39,6 +45,14 @@ export function RentalDetail() {
   const { user } = useAuth();
   const detailQuery = useRentalDetailsQuery(id);
   const statusMutation = useUpdateRentalStatusMutation();
+  const [reportOpen, setReportOpen] = useState(false);
+
+  const loadedItem = detailQuery.data?.data?.item;
+  useEffect(() => {
+    if (loadedItem?.id && user?.id) {
+      recordRecentlyViewed(loadedItem, user.id, 'rental');
+    }
+  }, [loadedItem, user?.id]);
 
   if (detailQuery.isLoading) {
     return <Spinner fullHeight label="Loading rental item details..." />;
@@ -185,6 +199,36 @@ export function RentalDetail() {
               <Badge variant="outline">{formatConditionLabel(item.condition)}</Badge>
               {(isOwner || item.status !== 'ACTIVE') && <RentalStatusBadge status={item.status} />}
             </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <SaveProductButton itemId={item.id} title={item.title} size="button" />
+              <ShareProductButton title={item.title} path={`/rentals/${item.id}`} />
+              <CopyTextButton
+                value={typeof window !== 'undefined' ? `${window.location.origin}/rentals/${item.id}` : `/rentals/${item.id}`}
+                label="Copy Link"
+                toastMessage="Rental link copied."
+              />
+              {!isOwner && !isCollegeStore && item.owner?.id && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setReportOpen(true)}
+                >
+                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Report Listing
+                </Button>
+              )}
+            </div>
+            {!isOwner && !isCollegeStore && item.owner?.id && (
+              <ReportModal
+                isOpen={reportOpen}
+                onClose={() => setReportOpen(false)}
+                targetType="USER"
+                targetId={item.owner.id}
+                targetLabel={`Listing: ${item.title}`}
+              />
+            )}
 
             <div className="mt-4 rounded-xl border border-outline bg-background p-4 tabular-nums">
               <RentalPrice

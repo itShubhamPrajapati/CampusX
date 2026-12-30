@@ -378,6 +378,34 @@ export async function removeStudentListingImage(user, listingId, imageId) {
   };
 }
 
+export async function reorderStudentListingImages(user, listingId, imageIds) {
+  const item = await findOwnedStudentListingOrFail(user, listingId);
+
+  if (item.status === 'ARCHIVED') {
+    throw new ApiError(400, 'Cannot reorder images on an archived listing.', 'LISTING_ARCHIVED');
+  }
+
+  const currentIds = item.images.map((img) => String(img._id));
+  const uniqueRequested = new Set(imageIds);
+  if (
+    imageIds.length !== currentIds.length ||
+    uniqueRequested.size !== currentIds.length ||
+    !currentIds.every((id) => uniqueRequested.has(id))
+  ) {
+    throw new ApiError(
+      400,
+      'Image reorder list must contain every existing image ID exactly once.',
+      'INVALID_IMAGE_ORDER'
+    );
+  }
+
+  const byId = new Map(item.images.map((img) => [String(img._id), img]));
+  item.images = imageIds.map((id) => byId.get(id));
+  await item.save();
+
+  return sanitizeRentalItem(item);
+}
+
 export async function submitStudentListingForModeration(user, listingId) {
   const item = await findOwnedStudentListingOrFail(user, listingId);
 

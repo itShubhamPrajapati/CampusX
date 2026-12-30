@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, ImageOff, MapPin, Package, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
+import { SaveProductButton } from '../../savedItems/SaveProductButton.jsx';
 import { resolveMediaUrl } from '../../../utils/formatters.js';
 import { formatCategoryLabel, formatConditionLabel } from '../rentalSchemas.js';
 import { RentalPrice } from './RentalPrice.jsx';
@@ -35,6 +36,9 @@ export function RentalCard({ item }) {
             )}
           </div>
         )}
+        <span className="absolute right-2.5 top-2.5 z-10">
+          <SaveProductButton itemId={item.id} title={item.title} />
+        </span>
       </Link>
 
       <div className="flex min-w-0 flex-1 flex-col justify-between p-4 sm:p-5">

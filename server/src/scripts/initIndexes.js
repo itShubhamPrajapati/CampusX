@@ -32,6 +32,7 @@ import '../models/Report.js';
 import '../models/RetentionJobRun.js';
 import '../models/RetentionPolicyRule.js';
 import '../models/Review.js';
+import '../models/SavedItem.js';
 import '../models/Service.js';
 import '../models/ServiceOrder.js';
 import '../models/ServiceProviderProfile.js';
