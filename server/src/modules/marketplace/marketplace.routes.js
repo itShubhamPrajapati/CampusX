@@ -10,6 +10,7 @@ import {
   createMarketplaceListingSchema,
   listingIdParamSchema,
   listingImageParamsSchema,
+  reorderListingImagesSchema,
   updateMarketplaceListingSchema,
   updateMarketplaceStatusSchema,
 } from './marketplace.validation.js';
@@ -47,6 +48,13 @@ router.post(
   validateParams(listingIdParamSchema),
   rentalImageUpload.array('images', 5),
   asyncHandler(marketplaceController.uploadImages)
+);
+router.patch(
+  '/listings/:id/images/reorder',
+  rentalWriteLimiter,
+  validateParams(listingIdParamSchema),
+  validateBody(reorderListingImagesSchema),
+  asyncHandler(marketplaceController.reorderImages)
 );
 router.delete(
   '/listings/:id/images/:imageId',

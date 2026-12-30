@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Building2,
   Calendar,
+  Flag,
   Inbox,
   MapPin,
   Minus,
@@ -24,11 +25,15 @@ import { Button } from '../components/ui/Button.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { ExpandableDescription } from '../components/ui/ExpandableDescription.jsx';
 import { ProductImageGallery } from '../components/ui/ProductImageGallery.jsx';
+import { CopyTextButton, ShareProductButton } from '../components/ui/QuickActionButtons.jsx';
 import { SpecificationList } from '../components/ui/SpecificationList.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { StockBadge } from '../components/ui/StockBadge.jsx';
 import { formatAcademicYear } from '../features/auth/authUtils.js';
 import { generateIdempotencyKey } from '../features/bookings/bookingSchemas.js';
+import { recordRecentlyViewed } from '../features/recentlyViewed/recentlyViewedStore.js';
+import { ReportModal } from '../features/reports/components/ReportModal.jsx';
+import { SaveProductButton } from '../features/savedItems/SaveProductButton.jsx';
 import {
   useCreatePurchaseOrder,
   useProductDetails,
@@ -60,17 +65,25 @@ export function ProductDetail() {
   const [quantity, setQuantity] = useState(1);
   const [pickupNote, setPickupNote] = useState('');
   const [activeMode, setActiveMode] = useState(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [orderIdempotencyKey, setOrderIdempotencyKey] = useState(() => generateIdempotencyKey());
 
   useEffect(() => {
     setQuantity(1);
     setPickupNote('');
     setActiveMode(null);
+    setReportOpen(false);
     setOrderIdempotencyKey(generateIdempotencyKey());
   }, [id]);
 
   const item = productQuery.data?.data?.item;
   const images = useMemo(() => item?.images || [], [item]);
+
+  useEffect(() => {
+    if (item?.id && user?.id) {
+      recordRecentlyViewed(item, user.id, 'product');
+    }
+  }, [item, user?.id]);
 
   if (isInitializing) {
     return <Spinner fullHeight label="Checking student access..." />;
@@ -339,6 +352,36 @@ export function ProductDetail() {
                   <RentalStatusBadge status={item.status} />
                 )}
               </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <SaveProductButton itemId={item.id} title={item.title} size="button" />
+                <ShareProductButton title={item.title} path={`/products/${item.id}`} />
+                <CopyTextButton
+                  value={typeof window !== 'undefined' ? `${window.location.origin}/products/${item.id}` : `/products/${item.id}`}
+                  label="Copy Link"
+                  toastMessage="Product link copied."
+                />
+                {!isOwner && !isCollegeStore && item.owner?.id && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setReportOpen(true)}
+                  >
+                    <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                    Report Listing
+                  </Button>
+                )}
+              </div>
+              {!isOwner && !isCollegeStore && item.owner?.id && (
+                <ReportModal
+                  isOpen={reportOpen}
+                  onClose={() => setReportOpen(false)}
+                  targetType="USER"
+                  targetId={item.owner.id}
+                  targetLabel={`Listing: ${item.title}`}
+                />
+              )}
 
               {!isOwner && item.listingType === 'SALE_AND_RENT' && (
                 <div className="mt-4 inline-flex rounded-xl border border-outline bg-background p-1">

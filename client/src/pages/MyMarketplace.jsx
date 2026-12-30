@@ -15,9 +15,11 @@ import {
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button.jsx';
+import { DownloadButton } from '../components/ui/DownloadButton.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
+import { documentApi } from '../features/documents/documentApi.js';
 import { marketplaceApi } from '../features/marketplace/marketplaceApi.js';
 import {
   ModerationStatusBadge,
@@ -63,6 +65,8 @@ export function MyMarketplace() {
   const [listingFilter, setListingFilter] = useState('all');
   const [pendingActionId, setPendingActionId] = useState(null);
   const [failedThumbIds, setFailedThumbIds] = useState({});
+  const [salesFrom, setSalesFrom] = useState('');
+  const [salesTo, setSalesTo] = useState('');
 
   const summaryQuery = useMyMarketplaceSummary();
   const listingsQuery = useMyMarketplaceListings({ limit: 50 });
@@ -211,33 +215,41 @@ export function MyMarketplace() {
 
       {/* Sub-filters inside My Listings */}
       {group === 'listings' && (
-        <div
-          aria-label="Filter my listings"
-          className="flex flex-wrap gap-2"
-        >
-          {[
-            { key: 'all', label: 'All', count: listings.length },
-            { key: 'active', label: 'Active', count: activeListings.length },
-            { key: 'pending', label: 'Pending Approval', count: pendingApprovalListings.length },
-            { key: 'sold', label: 'Sold', count: soldListings.length },
-            { key: 'paused', label: 'Paused', count: pausedListings.length },
-            { key: 'rentals', label: 'Rentals', count: rentalListings.length },
-          ].map((filterOpt) => (
-            <button
-              key={filterOpt.key}
-              type="button"
-              aria-pressed={listingFilter === filterOpt.key}
-              onClick={() => setListingFilter(filterOpt.key)}
-              className={[
-                'min-h-[34px] rounded-full px-3 text-xs font-semibold transition-colors',
-                listingFilter === filterOpt.key
-                  ? 'border border-primary bg-secondary-container text-on-surface'
-                  : 'border border-outline bg-surface text-secondary-text hover:border-primary/40 hover:text-on-surface',
-              ].join(' ')}
-            >
-              {filterOpt.label} ({filterOpt.count})
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            aria-label="Filter my listings"
+            className="flex flex-wrap gap-2"
+          >
+            {[
+              { key: 'all', label: 'All', count: listings.length },
+              { key: 'active', label: 'Active', count: activeListings.length },
+              { key: 'pending', label: 'Pending Approval', count: pendingApprovalListings.length },
+              { key: 'sold', label: 'Sold', count: soldListings.length },
+              { key: 'paused', label: 'Paused', count: pausedListings.length },
+              { key: 'rentals', label: 'Rentals', count: rentalListings.length },
+            ].map((filterOpt) => (
+              <button
+                key={filterOpt.key}
+                type="button"
+                aria-pressed={listingFilter === filterOpt.key}
+                onClick={() => setListingFilter(filterOpt.key)}
+                className={[
+                  'min-h-[34px] rounded-full px-3 text-xs font-semibold transition-colors',
+                  listingFilter === filterOpt.key
+                    ? 'border border-primary bg-secondary-container text-on-surface'
+                    : 'border border-outline bg-surface text-secondary-text hover:border-primary/40 hover:text-on-surface',
+                ].join(' ')}
+              >
+                {filterOpt.label} ({filterOpt.count})
+              </button>
+            ))}
+          </div>
+          <DownloadButton
+            label="Download My Listings PDF"
+            variant="outline"
+            size="sm"
+            onDownload={() => documentApi.downloadSellerListingsPdf()}
+          />
         </div>
       )}
 
@@ -472,7 +484,73 @@ export function MyMarketplace() {
       )}
 
       {group === 'sales' && (
-        <section>
+        <section className="space-y-4">
+          <div className="cx-surface flex flex-wrap items-end justify-between gap-4 p-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="space-y-1">
+                <label htmlFor="sales-from" className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">
+                  From (IST)
+                </label>
+                <input
+                  id="sales-from"
+                  type="date"
+                  value={salesFrom}
+                  onChange={(e) => setSalesFrom(e.target.value)}
+                  className="block min-h-[36px] rounded-lg border border-outline bg-background px-2.5 text-xs tabular-nums text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="sales-to" className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">
+                  To (IST)
+                </label>
+                <input
+                  id="sales-to"
+                  type="date"
+                  value={salesTo}
+                  onChange={(e) => setSalesTo(e.target.value)}
+                  className="block min-h-[36px] rounded-lg border border-outline bg-background px-2.5 text-xs tabular-nums text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
+              {(salesFrom || salesTo) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSalesFrom('');
+                    setSalesTo('');
+                  }}
+                  className="min-h-[36px] px-2 text-xs font-semibold text-secondary-text hover:text-on-surface"
+                >
+                  Clear Dates
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <DownloadButton
+                label="Download Sales Summary PDF"
+                variant="primary"
+                size="sm"
+                onDownload={() =>
+                  documentApi.downloadSellerSalesPdf({ from: salesFrom, to: salesTo })
+                }
+              />
+              <DownloadButton
+                label="Download Sales CSV"
+                variant="outline"
+                size="sm"
+                onDownload={() =>
+                  documentApi.downloadSellerSalesCsv({ from: salesFrom, to: salesTo })
+                }
+              />
+            </div>
+          </div>
+
+          <p className="rounded-xl border border-outline bg-background px-3.5 py-2 text-[11px] text-secondary-text">
+            Summaries distinguish gross sales from recorded refunds in Test Mode. They do{' '}
+            <strong className="text-on-surface">not</strong> represent settled bank payouts or tax
+            invoices.
+          </p>
+
           {sellerOrdersQuery.isLoading ? (
             <Spinner label="Loading sales orders..." />
           ) : sellerOrdersQuery.isError ? (

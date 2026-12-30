@@ -87,6 +87,18 @@ export async function removeImage(req, res) {
   });
 }
 
+export async function reorderImages(req, res) {
+  const item = await marketplaceService.reorderStudentListingImages(
+    req.user,
+    req.params.id,
+    req.body.imageIds
+  );
+  return sendSuccess(res, {
+    message: 'Listing image order updated.',
+    data: { item },
+  });
+}
+
 export async function submitListing(req, res) {
   const item = await marketplaceService.submitStudentListingForModeration(req.user, req.params.id);
   return sendSuccess(res, {

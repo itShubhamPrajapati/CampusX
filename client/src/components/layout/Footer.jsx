@@ -87,6 +87,11 @@ export function Footer() {
                     Privacy Center
                   </Link>
                 </li>
+                <li>
+                  <Link to="/help" className="inline-block py-0.5 hover:text-primary">
+                    Help Center
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>

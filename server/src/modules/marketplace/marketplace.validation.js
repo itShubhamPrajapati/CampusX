@@ -205,3 +205,10 @@ export const listingImageParamsSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid listing ID'),
   imageId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid image ID'),
 });
+
+export const reorderListingImagesSchema = z.object({
+  imageIds: z
+    .array(z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid image ID'))
+    .min(1, 'At least one image ID is required')
+    .max(5, 'Maximum 5 images allowed'),
+});

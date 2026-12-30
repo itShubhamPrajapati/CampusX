@@ -56,6 +56,11 @@ export const marketplaceApi = {
     return res.data;
   },
 
+  async reorderListingImages(id, imageIds) {
+    const res = await api.patch(`/marketplace/listings/${id}/images/reorder`, { imageIds });
+    return res.data;
+  },
+
   async submitListing(id) {
     const res = await api.patch(`/marketplace/listings/${id}/submit`);
     return res.data;

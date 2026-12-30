@@ -15,10 +15,15 @@ import toast from 'react-hot-toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
+import { DownloadButton } from '../components/ui/DownloadButton.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
+import { ProgressTimeline } from '../components/ui/ProgressTimeline.jsx';
+import { buildPurchaseTimeline } from '../components/ui/progressTimelineBuilders.js';
+import { CopyTextButton } from '../components/ui/QuickActionButtons.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import PeekRating from '../components/ui/PeekRating.jsx';
 import { chatApi } from '../features/chat/chatApi.js';
+import { documentApi } from '../features/documents/documentApi.js';
 import { reviewApi } from '../features/reviews/reviewApi.js';
 import { PurchaseOrderStatusBadge } from '../features/marketplace/components/PurchaseOrderStatusBadge.jsx';
 import {
@@ -168,12 +173,20 @@ export function PurchaseOrderDetail() {
           Back to My Marketplace
         </Button>
         <div className="flex flex-wrap items-center gap-2">
+          <CopyTextButton value={order.orderNumber} label="Copy Order ID" toastMessage="Order ID copied." />
+          <DownloadButton
+            label="Download Order Summary"
+            variant="outline"
+            onDownload={() => documentApi.downloadPurchaseOrderPdf(order.id, order.orderNumber)}
+          />
           <Badge variant="neutral">
             {order.sellerType === 'COLLEGE' ? 'Official College Store' : 'Peer Purchase'}
           </Badge>
           <PurchaseOrderStatusBadge status={order.orderStatus} />
         </div>
       </div>
+
+      <ProgressTimeline title="Purchase Progress" {...buildPurchaseTimeline(order)} />
 
       {/* Header & Item Snapshot */}
       <div className="cx-surface p-6">

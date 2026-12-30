@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Briefcase, PlusCircle, RotateCcw, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../components/layout/PageContainer.jsx';
+import { ActiveFilterChips } from '../components/ui/ActiveFilterChips.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
@@ -26,11 +27,11 @@ export function ServiceMarketplace() {
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '');
   const [debouncedSearch, setDebouncedSearch] = useState(searchParams.get('q') || '');
   const [category, setCategory] = useState(searchParams.get('category') || '');
-  const [minPriceRupees, setMinPriceRupees] = useState('');
-  const [maxPriceRupees, setMaxPriceRupees] = useState('');
-  const [maxDeliveryDays, setMaxDeliveryDays] = useState('');
-  const [sort, setSort] = useState('newest');
-  const [page, setPage] = useState(1);
+  const [minPriceRupees, setMinPriceRupees] = useState(searchParams.get('minPrice') || '');
+  const [maxPriceRupees, setMaxPriceRupees] = useState(searchParams.get('maxPrice') || '');
+  const [maxDeliveryDays, setMaxDeliveryDays] = useState(searchParams.get('maxDeliveryDays') || '');
+  const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
+  const [page, setPage] = useState(Math.max(1, parseInt(searchParams.get('page'), 10) || 1));
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [draftCategory, setDraftCategory] = useState('');
   const [draftMinPriceRupees, setDraftMinPriceRupees] = useState('');
@@ -55,6 +56,18 @@ export function ServiceMarketplace() {
     }, 350);
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (debouncedSearch) next.set('q', debouncedSearch);
+    if (category) next.set('category', category);
+    if (minPriceRupees !== '') next.set('minPrice', minPriceRupees);
+    if (maxPriceRupees !== '') next.set('maxPrice', maxPriceRupees);
+    if (maxDeliveryDays) next.set('maxDeliveryDays', maxDeliveryDays);
+    if (sort && sort !== 'newest') next.set('sort', sort);
+    if (page > 1) next.set('page', String(page));
+    setSearchParams(next, { replace: true });
+  }, [debouncedSearch, category, minPriceRupees, maxPriceRupees, maxDeliveryDays, sort, page, setSearchParams]);
 
   useEffect(() => {
     if (!mobileFiltersOpen) return undefined;
@@ -328,13 +341,34 @@ export function ServiceMarketplace() {
                   <Briefcase className="h-5 w-5 text-primary" aria-hidden="true" />
                   Available Campus Services
                 </h2>
-                {meta && (
-                  <span className="text-xs font-medium tabular-nums text-secondary-text">
-                    Showing {services.length} of {meta.total} active{' '}
-                    {meta.total === 1 ? 'service' : 'services'}
-                  </span>
-                )}
               </div>
+
+              <ActiveFilterChips
+                totalCount={meta ? meta.total : null}
+                itemLabel="service"
+                onResetAll={handleReset}
+                chips={[
+                  debouncedSearch
+                    ? { key: 'q', label: `"${debouncedSearch}"`, onRemove: () => { setSearchInput(''); setDebouncedSearch(''); setPage(1); } }
+                    : null,
+                  category
+                    ? {
+                        key: 'cat',
+                        label: SERVICE_CATEGORY_CONFIG.find((c) => c.key === category)?.label || category,
+                        onRemove: () => { setCategory(''); setPage(1); },
+                      }
+                    : null,
+                  minPriceRupees !== ''
+                    ? { key: 'min', label: `Min ₹${minPriceRupees}`, onRemove: () => { setMinPriceRupees(''); setPage(1); } }
+                    : null,
+                  maxPriceRupees !== ''
+                    ? { key: 'max', label: `Max ₹${maxPriceRupees}`, onRemove: () => { setMaxPriceRupees(''); setPage(1); } }
+                    : null,
+                  maxDeliveryDays
+                    ? { key: 'days', label: `≤ ${maxDeliveryDays}d delivery`, onRemove: () => { setMaxDeliveryDays(''); setPage(1); } }
+                    : null,
+                ].filter(Boolean)}
+              />
 
               {servicesQuery.isLoading ? (
                 <div className="space-y-4">

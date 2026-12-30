@@ -65,7 +65,10 @@ const MyServiceOrders = lazyNamed(() => import('../pages/MyServiceOrders.jsx'), 
 const MyServices = lazyNamed(() => import('../pages/MyServices.jsx'), 'MyServices');
 const NotificationsPage = lazyNamed(() => import('../pages/NotificationsPage.jsx'), 'NotificationsPage');
 const AdminPrivacy = lazyNamed(() => import('../pages/AdminPrivacy.jsx'), 'AdminPrivacy');
+const AdminReports = lazyNamed(() => import('../pages/AdminReports.jsx'), 'AdminReports');
+const HelpCenter = lazyNamed(() => import('../pages/HelpCenter.jsx'), 'HelpCenter');
 const PrivacyCenter = lazyNamed(() => import('../pages/PrivacyCenter.jsx'), 'PrivacyCenter');
+const SavedItems = lazyNamed(() => import('../pages/SavedItems.jsx'), 'SavedItems');
 const PrivacyPolicy = lazyNamed(() => import('../pages/PrivacyPolicy.jsx'), 'PrivacyPolicy');
 const ProductDetail = lazyNamed(() => import('../pages/ProductDetail.jsx'), 'ProductDetail');
 const Profile = lazyNamed(() => import('../pages/Profile.jsx'), 'Profile');
@@ -96,6 +99,7 @@ export const routes = [
       { path: 'forgot-password', element: <ForgotPassword /> },
       { path: 'reset-password', element: <ResetPassword /> },
       { path: 'privacy', element: <PrivacyPolicy /> },
+      { path: 'help', element: <HelpCenter /> },
       { path: 'buy', element: <BuyMarketplace /> },
       { path: 'rent', element: <RentalMarketplace /> },
       { path: 'rentals', element: <RentalMarketplace /> },
@@ -197,6 +201,7 @@ export const routes = [
       { path: 'messages/:conversationId', element: <MessagesPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'reviews', element: <MyReviews /> },
+      { path: 'saved', element: <SavedItems /> },
       { path: 'privacy', element: <PrivacyCenter /> },
     ],
   },
@@ -220,6 +225,7 @@ export const routes = [
       { path: 'disputes/:id', element: <AdminDisputeDetail /> },
       { path: 'moderation', element: <AdminModeration /> },
       { path: 'privacy', element: <AdminPrivacy /> },
+      { path: 'reports', element: <AdminReports /> },
       { path: 'audit-logs', element: <AdminAuditLogs /> },
       { path: 'settings', element: <AdminSettings /> },
     ],

@@ -17,10 +17,15 @@ import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button.jsx';
+import { DownloadButton } from '../components/ui/DownloadButton.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
 import { Input } from '../components/ui/Input.jsx';
+import { ProgressTimeline } from '../components/ui/ProgressTimeline.jsx';
+import { buildRentalTimeline } from '../components/ui/progressTimelineBuilders.js';
+import { CopyTextButton } from '../components/ui/QuickActionButtons.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
+import { documentApi } from '../features/documents/documentApi.js';
 import { BookingStatusBadge } from '../features/bookings/components/BookingStatusBadge.jsx';
 import { BookingStatusTimeline } from '../features/bookings/components/BookingStatusTimeline.jsx';
 import { DepositSummary } from '../features/deposits/components/DepositSummary.jsx';
@@ -247,6 +252,18 @@ export function BookingDetail() {
             </Button>
           )}
 
+          <CopyTextButton
+            value={booking.bookingNumber}
+            label="Copy Booking ID"
+            toastMessage="Booking ID copied."
+          />
+
+          <DownloadButton
+            label="Download Booking Summary"
+            variant="outline"
+            onDownload={() => documentApi.downloadBookingPdf(booking.id, booking.bookingNumber)}
+          />
+
           {canRenterCancel && (
             <Button
               type="button"
@@ -295,6 +312,11 @@ export function BookingDetail() {
           </div>
         </form>
       )}
+
+      <ProgressTimeline
+        title="Rental Progress"
+        {...buildRentalTimeline(booking, depositQuery.data?.data?.depositHold?.status || null)}
+      />
 
       <div className="cx-surface min-w-0 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-4">

@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
+import { DownloadButton } from '../components/ui/DownloadButton.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
@@ -21,6 +22,7 @@ import { Modal } from '../components/ui/Modal.jsx';
 import { Select } from '../components/ui/Select.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { Textarea } from '../components/ui/Textarea.jsx';
+import { documentApi } from '../features/documents/documentApi.js';
 import { privacyApi } from '../features/privacy/privacyApi.js';
 import {
   useCreateGrievanceMutation,
@@ -831,6 +833,16 @@ export function PrivacyCenter() {
                     Submitted: {formatISTTimestamp(req.createdAt)} • SLA Due:{' '}
                     {formatISTTimestamp(req.dueAt)}
                   </p>
+                  <div className="pt-1">
+                    <DownloadButton
+                      label="Download Confirmation PDF"
+                      size="sm"
+                      variant="outline"
+                      onDownload={() =>
+                        documentApi.downloadPrivacyRequestPdf(req.id, req.requestNumber)
+                      }
+                    />
+                  </div>
                 </div>
               ))
             )}

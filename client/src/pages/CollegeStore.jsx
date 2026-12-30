@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Package, Search, ShieldCheck, Store } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Package, Search, ShieldCheck, Store, X } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../components/layout/PageContainer.jsx';
+import { ActiveFilterChips } from '../components/ui/ActiveFilterChips.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
@@ -16,20 +17,33 @@ import {
 import {
   MARKETPLACE_CATEGORY_OPTIONS,
   MARKETPLACE_SORT_OPTIONS,
+  formatCategoryLabel,
 } from '../features/marketplace/marketplaceSchemas.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useDebounce } from '../hooks/useDebounce.js';
 
 export function CollegeStore() {
   const { user, isAuthenticated, isInitializing } = useAuth();
-  const [listingType, setListingType] = useState('ALL');
-  const [category, setCategory] = useState('');
-  const [search, setSearch] = useState('');
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [sort, setSort] = useState('newest');
-  const [page, setPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [listingType, setListingType] = useState(searchParams.get('listingType') || 'ALL');
+  const [category, setCategory] = useState(searchParams.get('category') || '');
+  const [search, setSearch] = useState(searchParams.get('search') || '');
+  const [inStockOnly, setInStockOnly] = useState(searchParams.get('inStockOnly') === 'true');
+  const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
+  const [page, setPage] = useState(Math.max(1, parseInt(searchParams.get('page'), 10) || 1));
 
   const debouncedSearch = useDebounce(search, 300);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (listingType && listingType !== 'ALL') next.set('listingType', listingType);
+    if (category) next.set('category', category);
+    if (search) next.set('search', search);
+    if (inStockOnly) next.set('inStockOnly', 'true');
+    if (sort && sort !== 'newest') next.set('sort', sort);
+    if (page > 1) next.set('page', String(page));
+    setSearchParams(next, { replace: true });
+  }, [listingType, category, search, inStockOnly, sort, page, setSearchParams]);
 
   const isVerifiedStudent =
     isAuthenticated &&
@@ -180,8 +194,21 @@ export function CollegeStore() {
                 }}
                 placeholder="Search official store items..."
                 aria-label="Search college store inventory"
-                className="min-h-[38px] w-full rounded-xl border border-outline bg-background pl-9 pr-3 text-xs text-on-surface focus:border-primary focus:outline-none"
+                className="min-h-[38px] w-full rounded-xl border border-outline bg-background pl-9 pr-9 text-xs text-on-surface focus:border-primary focus:outline-none"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setPage(1);
+                  }}
+                  aria-label="Clear store search"
+                  className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-secondary-text hover:text-on-surface"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             <select
@@ -257,6 +284,34 @@ export function CollegeStore() {
             />
           ) : (
             <>
+              <div className="mb-4">
+                <ActiveFilterChips
+                  totalCount={pagination?.total ?? items.length}
+                  itemLabel="store item"
+                  onResetAll={() => {
+                    setListingType('ALL');
+                    setCategory('');
+                    setSearch('');
+                    setInStockOnly(false);
+                    setSort('newest');
+                    setPage(1);
+                  }}
+                  chips={[
+                    listingType !== 'ALL'
+                      ? { key: 'type', label: listingType.replace(/_/g, ' '), onRemove: () => { setListingType('ALL'); setPage(1); } }
+                      : null,
+                    category
+                      ? { key: 'cat', label: formatCategoryLabel(category), onRemove: () => { setCategory(''); setPage(1); } }
+                      : null,
+                    search
+                      ? { key: 'q', label: `"${search}"`, onRemove: () => { setSearch(''); setPage(1); } }
+                      : null,
+                    inStockOnly
+                      ? { key: 'stock', label: 'In Stock Only', onRemove: () => { setInStockOnly(false); setPage(1); } }
+                      : null,
+                  ].filter(Boolean)}
+                />
+              </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {items.map((item) => (
                   <ProductCard

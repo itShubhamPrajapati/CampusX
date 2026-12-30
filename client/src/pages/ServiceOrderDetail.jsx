@@ -16,10 +16,15 @@ import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button.jsx';
+import { DownloadButton } from '../components/ui/DownloadButton.jsx';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
 import { Input } from '../components/ui/Input.jsx';
+import { ProgressTimeline } from '../components/ui/ProgressTimeline.jsx';
+import { buildServiceOrderTimeline } from '../components/ui/progressTimelineBuilders.js';
+import { CopyTextButton } from '../components/ui/QuickActionButtons.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
+import { documentApi } from '../features/documents/documentApi.js';
 import { RevisionRequestForm } from '../features/serviceOrders/components/RevisionRequestForm.jsx';
 import { useEnsureConversationMutation } from '../features/chat/chatHooks.js';
 import { ReviewForm } from '../features/reviews/components/ReviewForm.jsx';
@@ -255,6 +260,18 @@ export function ServiceOrderDetail() {
             </Button>
           )}
 
+          <CopyTextButton
+            value={order.orderNumber}
+            label="Copy Order ID"
+            toastMessage="Service order ID copied."
+          />
+
+          <DownloadButton
+            label="Download Service Order Summary"
+            variant="outline"
+            onDownload={() => documentApi.downloadServiceOrderPdf(order.id, order.orderNumber)}
+          />
+
           {(canBuyerCancel || canProviderCancelUnpaid) && (
             <Button
               type="button"
@@ -297,6 +314,11 @@ export function ServiceOrderDetail() {
           </div>
         </form>
       )}
+
+      <ProgressTimeline
+        title="Service Order Progress"
+        {...buildServiceOrderTimeline(order)}
+      />
 
       {/* Main Card */}
       <div className="cx-surface min-w-0 p-5 sm:p-6">
